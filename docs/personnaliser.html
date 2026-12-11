@@ -56,20 +56,10 @@
         </div>
 
         <div class="config-controls" id="commande">
-          <!-- Modeles (09/12/2026). Prix repris de commande_backend/api/checkout.js
-               (MODELES), qui fait foi. La Lanterne et la Voute etoilee sont
-               annoncees : pas encore commandables (configurator.js). -->
-          <div id="modele-group">
-            <span class="control-label">Modèle</span>
-            <div class="modeles" role="group" aria-label="Modèle">
-              <button class="modele-btn active" data-modele="classique" aria-pressed="true"><img src="coloris/mini/noir--or.jpg" alt="" width="360" height="480" loading="lazy"><span class="modele-nom">Classique</span><span class="modele-prix">99&nbsp;€</span></button>
-              <button class="modele-btn" data-modele="nuage" aria-pressed="false"><img src="modeles/nuage-mini.jpg" alt="" width="360" height="480" loading="lazy"><span class="modele-nom">Nuage</span><span class="modele-prix">109&nbsp;€</span></button>
-              <button class="modele-btn bientot" data-modele="lanterne" aria-pressed="false"><img src="modeles/lanterne-mini.jpg" alt="" width="360" height="480" loading="lazy"><span class="modele-nom">Lanterne</span><span class="modele-prix">Bientôt</span></button>
-              <button class="modele-btn bientot" data-modele="voute" aria-pressed="false"><img src="modeles/voute-mini.jpg" alt="" width="360" height="480" loading="lazy"><span class="modele-nom">Voûte étoilée</span><span class="modele-prix">Bientôt</span></button>
-            </div>
-            <p class="control-note" id="modele-note">Le modèle de toujours&nbsp;: arcades lumineuses et motif en relief sur la façade.</p>
-          </div>
-
+          <!-- Modeles retires le 11/12/2026 (decision d'Adel) : seule la box
+               classique se commande. Le Nuage, la Lanterne et la Voute etoilee
+               (boutons data-modele) sont dans le commit 9fe0140 ; sans bouton,
+               configurator.js reste sur state.modele = 'classique'. -->
           <div>
             <span class="control-label">Couleur du châssis</span>
             <div class="swatches" id="finish-swatches" role="group" aria-label="Couleur du châssis"></div>
@@ -101,7 +91,7 @@
           </div>
 
           <!-- Prenom (09/12/2026) : seulement sur une plaque au prenom (motifs 6 a 9,
-               obligatoire) ou sur le Nuage (facultatif). configurator.js montre ou
+               obligatoire). configurator.js montre ou
                cache ce groupe ; le serveur ignore un prenom ailleurs. -->
           <div id="prenom-group" hidden>
             <label class="control-label" for="prenom"><span id="prenom-titre">Prénom sur la plaque</span> <span class="option-prix">+5&nbsp;€</span></label>
