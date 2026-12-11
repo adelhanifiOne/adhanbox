@@ -27,7 +27,7 @@
        s'affichent d'abord avec la police de secours (display=swap). -->
   <noscript><link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,500;0,9..144,600;0,9..144,700;1,9..144,500;1,9..144,600&family=Inter:wght@400;500;600;700&family=Amiri:wght@400;700&display=swap" rel="stylesheet"></noscript>
   <link rel="preload" as="image" href="coloris/noir--or.jpg" fetchpriority="high">
-  <link rel="stylesheet" href="styles.css?v=2026100901">
+  <link rel="stylesheet" href="styles.css?v=2026120901">
 </head>
 <body data-page="personnaliser">
 <!-- Bandeau defilant (09/10/2026). Contenu identique sur toutes les pages commerciales :
@@ -39,7 +39,7 @@
       <div class="section-head">
         <div class="eyebrow">Personnalisez le vôtre</div>
         <h2>Composez <em>votre AdhanBox</em></h2>
-        <p>Chaque boîtier est imprimé en 3D à la commande. Choisissez la couleur du châssis, le motif de la façade et sa teinte&nbsp;: toutes les finitions sont mates.</p>
+        <p>Chaque boîtier est imprimé en 3D à la commande. Choisissez le modèle, la couleur du châssis, le motif et sa teinte, et même un prénom&nbsp;: toutes les finitions sont mates.</p>
       </div>
 
       <div class="configurator-panel">
@@ -56,13 +56,27 @@
         </div>
 
         <div class="config-controls" id="commande">
+          <!-- Modeles (09/12/2026). Prix repris de commande_backend/api/checkout.js
+               (MODELES), qui fait foi. La Lanterne et la Voute etoilee sont
+               annoncees : pas encore commandables (configurator.js). -->
+          <div id="modele-group">
+            <span class="control-label">Modèle</span>
+            <div class="modeles" role="group" aria-label="Modèle">
+              <button class="modele-btn active" data-modele="classique" aria-pressed="true"><img src="coloris/mini/noir--or.jpg" alt="" width="360" height="480" loading="lazy"><span class="modele-nom">Classique</span><span class="modele-prix">99&nbsp;€</span></button>
+              <button class="modele-btn" data-modele="nuage" aria-pressed="false"><img src="modeles/nuage-mini.jpg" alt="" width="360" height="480" loading="lazy"><span class="modele-nom">Nuage</span><span class="modele-prix">109&nbsp;€</span></button>
+              <button class="modele-btn bientot" data-modele="lanterne" aria-pressed="false"><img src="modeles/lanterne-mini.jpg" alt="" width="360" height="480" loading="lazy"><span class="modele-nom">Lanterne</span><span class="modele-prix">Bientôt</span></button>
+              <button class="modele-btn bientot" data-modele="voute" aria-pressed="false"><img src="modeles/voute-mini.jpg" alt="" width="360" height="480" loading="lazy"><span class="modele-nom">Voûte étoilée</span><span class="modele-prix">Bientôt</span></button>
+            </div>
+            <p class="control-note" id="modele-note">Le modèle de toujours&nbsp;: arcades lumineuses et motif en relief sur la façade.</p>
+          </div>
+
           <div>
             <span class="control-label">Couleur du châssis</span>
             <div class="swatches" id="finish-swatches" role="group" aria-label="Couleur du châssis"></div>
             <p class="control-note" id="finish-note">Noir — finition mate.</p>
           </div>
 
-          <div>
+          <div id="motif-group">
             <span class="control-label">Motif de la façade</span>
             <div class="pill-options" role="group" aria-label="Motif de mandala">
               <!-- Les trois motifs ont un nom et une image (rendu du modele 3D,
@@ -73,11 +87,33 @@
               <button class="pill-btn motif-btn" data-mandala="2" aria-label="Motif 2, Lotus"><img src="motifs/motif2.png" alt="" width="40" height="40" loading="lazy"><span>Lotus</span></button>
               <button class="pill-btn motif-btn active" data-mandala="3" aria-label="Motif 3, Arabesque"><img src="motifs/motif3.png" alt="" width="40" height="40"><span>Arabesque</span></button>
             </div>
+            <!-- Plaques au prenom (09/12/2026) : sans trou, collees sur la tete
+                 du bouton ; plaque dans la couleur du motif, prenom en relief dans
+                 la couleur du chassis. Fabriquees par
+                 outils_production/plaque_prenom/plaque.py ; numeros 6 a 9. -->
+            <span class="sous-label">Avec un prénom en relief <span class="option-prix">+5&nbsp;€</span></span>
+            <div class="pill-options" role="group" aria-label="Plaque au prénom">
+              <button class="pill-btn motif-btn" data-mandala="6" aria-label="Plaque ovale au prénom"><img src="motifs/motif6.png" alt="" width="40" height="40" loading="lazy"><span>Ovale</span></button>
+              <button class="pill-btn motif-btn" data-mandala="7" aria-label="Plaque nuage au prénom"><img src="motifs/motif7.png" alt="" width="40" height="40" loading="lazy"><span>Nuage</span></button>
+              <button class="pill-btn motif-btn" data-mandala="8" aria-label="Plaque étoile au prénom"><img src="motifs/motif8.png" alt="" width="40" height="40" loading="lazy"><span>Étoile</span></button>
+              <button class="pill-btn motif-btn" data-mandala="9" aria-label="Plaque arche au prénom"><img src="motifs/motif9.png" alt="" width="40" height="40" loading="lazy"><span>Arche</span></button>
+            </div>
+          </div>
+
+          <!-- Prenom (09/12/2026) : seulement sur une plaque au prenom (motifs 6 a 9,
+               obligatoire) ou sur le Nuage (facultatif). configurator.js montre ou
+               cache ce groupe ; le serveur ignore un prenom ailleurs. -->
+          <div id="prenom-group" hidden>
+            <label class="control-label" for="prenom"><span id="prenom-titre">Prénom sur la plaque</span> <span class="option-prix">+5&nbsp;€</span></label>
+            <input type="text" id="prenom" class="prenom-champ" maxlength="12" dir="auto" autocomplete="off" spellcheck="false"
+                   placeholder="Adam, Maryam, آدم…" aria-describedby="prenom-note">
+            <p class="control-note" id="prenom-note">En relief sur la plaque, dans la couleur du châssis, en lettres latines ou arabes (12 caractères au plus).</p>
           </div>
 
           <div id="mandala-color-group">
-            <span class="control-label">Couleur du motif</span>
+            <span class="control-label" id="mcolor-label">Couleur du motif</span>
             <div class="swatches" id="mcolor-swatches" role="group" aria-label="Couleur du motif"></div>
+            <p class="control-note" id="mcolor-note" hidden></p>
           </div>
 
           <div id="delivery-group">
@@ -90,6 +126,7 @@
             <p class="control-note" id="domicile-note" hidden>Colissimo suivi, remis à votre porte en 2 à 3 jours ouvrés (5&nbsp;€).</p>
           </div>
 
+          <p class="recap" id="recap" hidden></p>
           <a href="#" id="config-cta" class="btn btn-gold" style="align-self: flex-start;">
             Commander cette configuration — 99 €
           </a>
@@ -181,7 +218,7 @@
        portee de pouce. configurator.js la masque quand le vrai bouton
        de commande est a l'ecran. -->
   <div class="barre-achat" id="barre-achat">
-    <div class="prix"><span><b>99&nbsp;€</b></span><span class="detail">ou 3 × 33&nbsp;€ · point relais offert</span></div>
+    <div class="prix"><span><b id="barre-prix">99&nbsp;€</b></span><span class="detail" id="barre-detail">ou 3 × 33&nbsp;€ · point relais offert</span></div>
     <a href="#commande" class="btn btn-gold">Commander</a>
   </div>
   <script>
@@ -198,7 +235,7 @@
       polices.rel = 'stylesheet';
       polices.href = 'https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,500;0,9..144,600;0,9..144,700;1,9..144,500;1,9..144,600&family=Inter:wght@400;500;600;700&family=Amiri:wght@400;700&display=swap';
       document.head.appendChild(polices);
-      ['configurator.js?v=20261030', 'site.js'].forEach(function (src) {
+      ['configurator.js?v=2026120903', 'site.js'].forEach(function (src) {
         var el = document.createElement('script');
         el.src = src;
         el.async = false;   // garde l'ordre : configurateur, puis en-tete et pied de page

@@ -37,8 +37,63 @@
     const MOTIF_PHOTO = 3;   // confirme par Adel le 06/10/2026
     // Noms des motifs (06/10/2026). Le numero reste la reference de l'atelier
     // (fichiers mandalaN) ; les deux voyagent ensemble jusqu'a la commande Stripe.
-    const MOTIF_NOMS = { 1: 'Rosace', 2: 'Lotus', 3: 'Arabesque' };   // inverses le 07/10 a la demande d'Adel : la photo (motif 3) est l'Arabesque
-    const state = { finish: 'noir', mandala: MOTIF_PHOTO, mandalaColor: 'or' };
+    const MOTIF_NOMS = { 1: 'Rosace', 2: 'Lotus', 3: 'Arabesque', 6: 'Ovale', 7: 'Nuage', 8: 'Étoile', 9: 'Arche' };
+    // Plaques au prenom (09/12/2026) : motifs 6 a 9, le prenom y est obligatoire.
+    // Sans trou : la plaque est collee SUR la tete du bouton (la forme devient le
+    // bouton), le centre du prenom sur le centre du bouton (Z 38), a 1 mm de la
+    // facade. Fabriquees par outils_production/plaque_prenom/plaque.py, qui fixe
+    // aussi la zone du prenom (hauteur h et largeur w maximales, en mm) : la
+    // meme ici pour que l'apercu montre la piece imprimee.
+    const Z_BOUTON_MM = 38, SAILLIE_MM = 1.0, RELIEF_MM = 1.48;
+    const PLAQUES = {
+      6: { cle: 'ovale', h: 12, w: 37 },
+      7: { cle: 'nuage', h: 10, w: 30 },    // aussi la plaque du modele Nuage
+      8: { cle: 'etoile', h: 12, w: 29 },
+      9: { cle: 'arche', h: 12, w: 29 }
+    };   // inverses le 07/10 a la demande d'Adel : la photo (motif 3) est l'Arabesque
+    // Modeles (09/12/2026, choix d'Adel). Prix repris de
+    // commande_backend/api/checkout.js (MODELES), qui fait foi. Le Nuage n'a
+    // pas de motif de facade : son decor (petits nuages, lune, nuage du
+    // bouton) prend la « couleur du motif ». Lanterne et Voute : annoncees.
+    // Le prenom, lui, est TOUJOURS dans la couleur du chassis (Adel, 09/12/2026) :
+    // il ressort sur la plaque, qui est dans la couleur du motif.
+    const MODELES = {
+      classique: { nom: 'Classique', prix: 99, note: 'Le modèle de toujours\u00a0: arcades lumineuses et motif en relief sur la façade.' },
+      nuage: { nom: 'Nuage', prix: 109, note: 'Un nuage qui s\u2019éclaire en entier, une lune posée dessus et des petits nuages sur la façade. Hauteur 15,5\u00a0cm.' },
+      lanterne: { nom: 'Lanterne', bientot: true, note: 'La Lanterne arrive bientôt\u00a0: toit doré ajouré, arcades et médaillon sur la façade. Suivez @adhanbox pour être prévenu.' },
+      voute: { nom: 'Voûte étoilée', bientot: true, note: 'La Voûte étoilée arrive bientôt\u00a0: un dôme percé d\u2019étoiles et d\u2019un croissant. Suivez @adhanbox pour être prévenu.' }
+    };
+    // Options payantes : couleur sur mesure (roue chromatique) du chassis, du
+    // motif ou decor, et prenom sur le bouton. +5 € chacune, comme le serveur.
+    const SUPPLEMENT_EUR = 5;
+    const HEX_OK = /^#[0-9a-f]{6}$/i;
+    // Meme regle que le serveur : lettres latines (accents compris) ou arabes,
+    // espace, trait d'union, apostrophe ; 12 caracteres au plus.
+    const PRENOM_OK = /^[A-Za-zÀ-ÖØ-öø-ÿŒœ\u0600-\u06FF\u0750-\u077F\uFB50-\uFDFF\uFE70-\uFEFF' -]+$/u;
+    const state = {
+      modele: 'classique',
+      finish: 'noir', finishHex: '',
+      mandala: MOTIF_PHOTO,
+      mandalaColor: 'or', mandalaHex: '',
+      prenom: ''
+    };
+    // Teinte affichee : celle de la palette, ou la couleur sur mesure choisie.
+    function teinte(palette, key, hex) {
+      if (key === 'sur-mesure' && HEX_OK.test(hex || '')) {
+        return { label: 'Sur mesure ' + hex.toUpperCase(), hex: hex, color: parseInt(hex.slice(1), 16), roughness: 0.85, metalness: 0.0 };
+      }
+      return palette[key];
+    }
+    const teinteChassis = () => teinte(FINISHES, state.finish, state.finishHex);
+    const teinteMotif = () => teinte(MANDALA_COLORS, state.mandalaColor, state.mandalaHex);
+    const estNuage = () => state.modele === 'nuage';
+    const motifVisible = () => estNuage() || state.mandala !== 0;
+    const estPlaque = () => !estNuage() && !!PLAQUES[state.mandala];
+    // Le prenom n'existe que sur une plaque ou sur le Nuage (sa plaque en nuage).
+    const prenomPossible = () => estNuage() || estPlaque();
+    const zonePrenom = () => (estNuage() ? PLAQUES[7] : PLAQUES[state.mandala]);
+    let nuageGroup = null, nuageCorps = null, nuageDecor = null, nuageDemande = false;
+    let calquePlaque = null, calqueNuage = null;   // le prenom dessine en 3D
     let scene, camera, renderer, controls, boxGroup, boxMesh = null, mandalaMesh = null, lidMesh = null;
     let boxSize = null, boxCenter = null;
     let threeStarted = false;
@@ -156,8 +211,9 @@
         focusTimer = null;
       }, 3000);
 
-      // Même distance qu'actuellement (pas de saut de zoom), légère plongée
-      const dist = camera.position.distanceTo(controls.target);
+      // Même distance qu'actuellement (pas de saut de zoom), légère plongée ;
+      // un peu plus de recul pour le Nuage, plus haut (15,5 cm) et plus large.
+      const dist = Math.max(camera.position.distanceTo(controls.target), estNuage() ? 0.32 : 0);
       const dir = new THREE.Vector3(-1, 0.28, 0).normalize();
       const from = camera.position.clone();
       const to = controls.target.clone().add(dir.multiplyScalar(dist));
@@ -234,7 +290,7 @@
           lidMesh.position.z += boxSize.z / 2 + lidSize.z / 2 - 0.001;
         }
         // Build material with current finish color directly — avoids two-step apply issue
-        const f = FINISHES[state.finish];
+        const f = teinteChassis();
         lidMesh.traverse((child) => {
           if (child.isMesh) {
             // The lid OBJ has no normals → compute them so lighting works
@@ -254,11 +310,11 @@
     }
 
     function applyFinish() {
-      const f = FINISHES[state.finish];
-      [boxMesh, lidMesh].forEach((mesh) => {
+      const f = teinteChassis();
+      [boxMesh, lidMesh, nuageCorps].forEach((mesh) => {
         if (!mesh) return;
         mesh.traverse((child) => {
-          if (child.isMesh) {
+          if (child.isMesh && !child.userData.texte) {
             child.material.color.setHex(f.color);
             child.material.roughness = f.roughness;
             child.material.metalness = f.metalness;
@@ -266,19 +322,187 @@
           }
         });
       });
+      majNom3D();                       // le prenom est dans la couleur du chassis
     }
 
     function applyMandalaColor() {
-      if (!mandalaMesh) return;
-      const c = MANDALA_COLORS[state.mandalaColor];
-      mandalaMesh.traverse((child) => {
-        if (child.isMesh) {
-          child.material.color.setHex(c.color);
-          child.material.roughness = c.roughness;
-          child.material.metalness = c.metalness;
-          child.material.needsUpdate = true;
-        }
+      const c = teinteMotif();
+      [mandalaMesh, nuageDecor].forEach((mesh) => {
+        if (!mesh) return;
+        mesh.traverse((child) => {
+          if (child.isMesh && !child.userData.texte) {
+            child.material.color.setHex(c.color);
+            child.material.roughness = c.roughness;
+            child.material.metalness = c.metalness;
+            child.material.needsUpdate = true;
+          }
+        });
       });
+      majNom3D();
+    }
+
+    // ─── Le prenom en 3D ───
+    // Un calque transparent pose sur la zone du prenom de la plaque. Le
+    // navigateur dessine le texte (il lie les lettres arabes) avec la police
+    // de l'atelier, Amiri gras, et le meme ajustement que plaque.py : la plus
+    // grande taille qui tient dans la zone (h x w mm).
+    const PX_MM = 40;
+    const POLICE_NOM = 'Amiri, "Times New Roman", serif';
+    function mesurerNom(ctx, texte, zone) {
+      ctx.font = '700 100px ' + POLICE_NOM;
+      const m = ctx.measureText(texte);
+      const encreW = m.actualBoundingBoxLeft + m.actualBoundingBoxRight;
+      const encreH = m.actualBoundingBoxAscent + m.actualBoundingBoxDescent;
+      if (!encreW || !encreH) return null;
+      const k = Math.min(zone.h / encreH, zone.w / encreW);   // mm par px de police a 100 px
+      return { k: k, hauteur: k * encreH };
+    }
+    let canvasMesure = null;
+    function hauteurLettres() {
+      const p = prenomPropre();
+      if (!p || !prenomPossible() || !prenomValide()) return 0;
+      canvasMesure = canvasMesure || document.createElement('canvas');
+      const r = mesurerNom(canvasMesure.getContext('2d'), p, zonePrenom());
+      return r ? r.hauteur : 0;
+    }
+    function creerCalqueNom(zone) {
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.round(zone.w * PX_MM);
+      canvas.height = Math.round(zone.h * PX_MM);
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.anisotropy = 4;
+      const mesh = new THREE.Mesh(
+        new THREE.PlaneGeometry(zone.w / 1000, zone.h / 1000),
+        new THREE.MeshStandardMaterial({ map: tex, transparent: true, depthWrite: false, roughness: 0.85, metalness: 0.0 })
+      );
+      // Repere de la coque (comme plaque.py) : facade X = 0, normale -X,
+      // droite du spectateur -Y, haut +Z ; juste devant le relief de la plaque,
+      // elle-meme collee sur la tete du bouton (1 mm devant la facade).
+      const base = new THREE.Matrix4().makeBasis(new THREE.Vector3(0, -1, 0), new THREE.Vector3(0, 0, 1), new THREE.Vector3(-1, 0, 0));
+      mesh.quaternion.setFromRotationMatrix(base);
+      mesh.position.set(-(SAILLIE_MM + RELIEF_MM + 0.05) / 1000, 0.053, Z_BOUTON_MM / 1000);
+      mesh.userData.texte = { canvas: canvas, tex: tex, zone: zone };
+      return mesh;
+    }
+    function dessinerNom(mesh) {
+      if (!mesh) return;
+      const t = mesh.userData.texte;
+      const ctx = t.canvas.getContext('2d');
+      ctx.clearRect(0, 0, t.canvas.width, t.canvas.height);
+      const p = prenomPossible() && prenomValide() ? prenomPropre() : '';
+      const r = p ? mesurerNom(ctx, p, t.zone) : null;
+      if (r) {
+        ctx.font = '700 ' + (100 * r.k * PX_MM).toFixed(1) + 'px ' + POLICE_NOM;
+        const m = ctx.measureText(p);
+        const x = t.canvas.width / 2 - (m.actualBoundingBoxRight - m.actualBoundingBoxLeft) / 2;
+        const y = t.canvas.height / 2 + (m.actualBoundingBoxAscent - m.actualBoundingBoxDescent) / 2;
+        const c = new THREE.Color(teinteChassis().color);                           // couleur de la box
+        ctx.fillStyle = '#' + c.clone().multiplyScalar(0.45).getHexString();         // ombre du relief
+        ctx.fillText(p, x + 3, y + 3);
+        ctx.fillStyle = '#' + c.clone().lerp(new THREE.Color(0xffffff), 0.12).getHexString();
+        ctx.fillText(p, x, y);
+      }
+      t.tex.needsUpdate = true;
+    }
+    function majNom3D() {
+      if (typeof THREE === 'undefined') return;
+      dessinerNom(calquePlaque);
+      dessinerNom(calqueNuage);
+    }
+    // La police arrive apres le premier affichage : on redessine quand elle est la.
+    function quandPoliceNom(fn) {
+      if (document.fonts && document.fonts.load) document.fonts.load('700 100px Amiri', prenomPropre() || 'Adam').then(fn, fn);
+      else fn();
+    }
+
+    // ─── Plaques au prenom ───
+    // plaques/<cle>.glb : la plaque SANS prenom, deja posee sur le bouton dans
+    // le repere de la coque (metres), comme adhanbox.glb : on lui applique le
+    // meme recentrage que le boitier, sans mise a l'echelle.
+    const V_PLAQUES = '?v=2026120903';
+    function chargerPlaque(index) {
+      const p = PLAQUES[index];
+      makeLoader().load('plaques/' + p.cle + '.glb' + V_PLAQUES, (gltf) => {
+        if (state.mandala !== index || estNuage()) return;   // choix change pendant le chargement
+        const model = gltf.scene;
+        model.traverse((c) => {
+          if (!c.isMesh) return;
+          if (!c.geometry.attributes.normal) c.geometry.computeVertexNormals();
+          c.material = new THREE.MeshStandardMaterial({ flatShading: true, side: THREE.DoubleSide });
+        });
+        const wrapper = new THREE.Group();
+        wrapper.add(model);
+        calquePlaque = creerCalqueNom(p);
+        wrapper.add(calquePlaque);
+        wrapper.position.copy(boxCenter).negate();
+        if (mandalaMesh) boxGroup.remove(mandalaMesh);
+        mandalaMesh = wrapper;
+        mandalaCharge = index;
+        boxGroup.add(wrapper);
+        applyMandalaColor();
+        quandPoliceNom(majNom3D);
+      }, undefined, (err) => console.error('Erreur de chargement de la plaque :', err));
+    }
+
+    // ─── Modele Nuage (09/12/2026) ───
+    // nuage.glb : le Nuage assemble, plaque SANS prenom, exporte par
+    // export_site.py (hors depot). Mailles : corps
+    // (couleur du chassis), decor (couleur du motif), dome (blanc eclaire),
+    // diffuseur. Metres, Z en haut, facade en -X : comme adhanbox.glb.
+    const V_NUAGE = '?v=2026120902';
+    function chargerNuage() {
+      if (nuageDemande || !scene) return;
+      nuageDemande = true;
+      makeLoader().load('nuage.glb' + V_NUAGE, (gltf) => {
+        const m = gltf.scene;
+        m.traverse((c) => {
+          if (!c.isMesh) return;
+          if (!c.geometry.attributes.normal) c.geometry.computeVertexNormals();
+          const nom = c.name + ' ' + (c.parent ? c.parent.name : '');
+          if (/dome/.test(nom)) {
+            c.material = new THREE.MeshStandardMaterial({ color: 0xFFF7EA, emissive: 0xFFDDA8, emissiveIntensity: 0.4, roughness: 0.9, metalness: 0.0 });
+          } else if (/diffuseur/.test(nom)) {
+            c.material = new THREE.MeshBasicMaterial({ color: 0xFFEAD0 });
+          } else {
+            c.material = new THREE.MeshStandardMaterial({ flatShading: true, side: THREE.DoubleSide });
+            if (/decor/.test(nom)) nuageDecor = c; else nuageCorps = c;
+          }
+        });
+        calqueNuage = creerCalqueNom(PLAQUES[7]);
+        m.add(calqueNuage);
+        const tout = new THREE.Box3().setFromObject(m);
+        const centre = new THREE.Vector3();
+        tout.getCenter(centre);
+        m.position.sub(centre);
+        nuageGroup = new THREE.Group();
+        nuageGroup.add(m);
+        // la meme lueur que la box classique derriere les fenetres en nuage
+        if (nuageCorps) {
+          const bc = new THREE.Box3().setFromObject(nuageCorps);
+          const t = new THREE.Vector3(), c = new THREE.Vector3();
+          bc.getSize(t);
+          bc.getCenter(c);
+          const lueur = new THREE.Mesh(
+            new THREE.BoxGeometry(t.x * 0.93, t.y * 0.93, t.z * 0.98),
+            new THREE.MeshBasicMaterial({ color: 0xFFEAD0 })
+          );
+          lueur.position.copy(c.sub(centre));
+          nuageGroup.add(lueur);
+        }
+        nuageGroup.rotation.x = -Math.PI / 2;
+        nuageGroup.visible = estNuage();
+        scene.add(nuageGroup);
+        applyFinish();
+        applyMandalaColor();
+        quandPoliceNom(majNom3D);
+        if (estNuage() && apercu3DPret) focusMotifFace();
+      }, undefined, (err) => { nuageDemande = false; console.error('Erreur de chargement du Nuage :', err); });
+    }
+    function montrerModele3D() {
+      if (!boxGroup) return;
+      boxGroup.visible = !estNuage();
+      if (estNuage()) chargerNuage();
+      if (nuageGroup) nuageGroup.visible = estNuage();
     }
 
     function loadMandala(index) {
@@ -288,7 +512,9 @@
         mandalaMesh = null;
         mandalaCharge = 0;
       }
+      calquePlaque = null;
       if (index === 0 || !boxSize) return;
+      if (PLAQUES[index]) { chargerPlaque(index); return; }
 
       makeLoader().load('mandala' + index + '.glb' + V_MODELES, (gltf) => {
         // L'utilisateur a pu changer de motif pendant le chargement
@@ -372,7 +598,9 @@
         init3D();
         if (boxMesh) pret3D();     // deja initialisee : le modele est la
       }).catch(() => {
-        apercuLegende.textContent = 'Aperçu 3D indisponible : voici la photo du châssis choisi.';
+        apercuLegende.textContent = estNuage()
+          ? 'Aperçu 3D indisponible : voici le Nuage en photo.'
+          : 'Aperçu 3D indisponible : voici la photo du châssis choisi.';
       });
     }
     function pret3D() {
@@ -382,8 +610,9 @@
       hint3D.hidden = false;
       applyFinish();
       loadMandala(state.mandala);
+      montrerModele3D();
       if (!boucleActive) animate3D();
-      if (state.mandala) focusMotifFace();   // la face du motif, pas le dos
+      if (motifVisible()) focusMotifFace();   // la face du motif, pas le dos
     }
 
     // ─── Contrôles du configurateur ───
@@ -414,6 +643,38 @@
       return buttons;
     }
 
+    // Pastille « roue chromatique » : ouvre le selecteur de couleur natif
+    // (ordinateur, iPhone, Android). +5 € : le serveur l'ajoute en ligne a
+    // part. Rangee dans le meme groupe que les pastilles, pour qu'un clic sur
+    // une teinte de la palette la deselectionne.
+    function ajouterRoue(containerId, buttons, depart, nom, onPick) {
+      const roue = document.createElement('label');
+      roue.className = 'swatch swatch-roue';
+      roue.title = nom + ' sur mesure (+5 €)';
+      roue.dataset.key = 'sur-mesure';
+      const input = document.createElement('input');
+      input.type = 'color';
+      input.value = depart;
+      input.setAttribute('aria-label', nom + ' sur mesure, au choix sur une roue chromatique, 5 euros de plus');
+      roue.appendChild(input);
+      const choisir = () => {
+        roue.dataset.choisie = '1';
+        roue.style.setProperty('--teinte', input.value);
+        selectIn(buttons, roue);
+        onPick(input.value.toLowerCase());
+        updateQuoteLink();
+      };
+      input.addEventListener('input', choisir);
+      input.addEventListener('change', choisir);
+      // Deja choisie une fois : un clic la reprend, meme si l'on referme le
+      // selecteur sans changer de teinte (aucun evenement dans ce cas).
+      input.addEventListener('click', () => { if (roue.dataset.choisie) choisir(); });
+      document.getElementById(containerId).appendChild(roue);
+      buttons.push(roue);
+      return roue;
+    }
+
+    const NOTE_SUR_MESURE = ' — +5\u00a0€. Imprimée avec le filament le plus proche de cette teinte (quelques jours de plus si la bobine est à commander).';
     const finishBtns = buildSwatches('finish-swatches', state.finish, (key) => {
       state.finish = key;
       document.getElementById('finish-note').textContent = FINISHES[key].label + ' — finition mate.';
@@ -425,18 +686,125 @@
       }
     }, FINISHES);
 
+    ajouterRoue('finish-swatches', finishBtns, '#8aaac8', 'Couleur du châssis', (hex) => {
+      state.finish = 'sur-mesure';
+      state.finishHex = hex;
+      document.getElementById('finish-note').textContent = 'Couleur sur mesure ' + hex.toUpperCase() + NOTE_SUR_MESURE;
+      applyFinish();
+      montrerColoris(null);
+    });
+
     const mcolorBtns = buildSwatches('mcolor-swatches', state.mandalaColor, (key) => {
       state.mandalaColor = key;
+      majNoteMotif();
       applyMandalaColor();
-      if (apercu3DPret && state.mandala !== 0) focusMotifFace();
+      if (apercu3DPret && motifVisible()) focusMotifFace();
     }, MANDALA_COLORS);
+    ajouterRoue('mcolor-swatches', mcolorBtns, '#d6aa4e', 'Couleur du motif', (hex) => {
+      state.mandalaColor = 'sur-mesure';
+      state.mandalaHex = hex;
+      majNoteMotif();
+      applyMandalaColor();
+      if (apercu3DPret && motifVisible()) focusMotifFace();
+    });
+    function majNoteMotif() {
+      const note = document.getElementById('mcolor-note');
+      const bout = estNuage() ? 'Nuage du bouton, petits nuages et lune.' : '';
+      const mesure = state.mandalaColor === 'sur-mesure' ? 'Couleur sur mesure ' + state.mandalaHex.toUpperCase() + NOTE_SUR_MESURE : '';
+      note.textContent = [bout, mesure].filter(Boolean).join(' ');
+      note.hidden = !note.textContent;
+    }
+
+    // ─── Modele ───
+    const modeleBtns = document.querySelectorAll('[data-modele]');
+    modeleBtns.forEach((btn) => btn.addEventListener('click', () => {
+      const m = MODELES[btn.dataset.modele];
+      document.getElementById('modele-note').textContent = m.note;
+      if (m.bientot) return;            // annonce : on ne change pas la selection
+      state.modele = btn.dataset.modele;
+      modeleBtns.forEach((b) => {
+        b.classList.toggle('active', b === btn);
+        b.setAttribute('aria-pressed', b === btn ? 'true' : 'false');
+      });
+      majModele();
+    }));
+    function majModele() {
+      const n = estNuage();
+      document.getElementById('motif-group').hidden = n;
+      document.getElementById('mcolor-label').textContent = n ? 'Couleur du décor' : 'Couleur du motif';
+      document.getElementById('mandala-color-group').style.display = motifVisible() ? 'block' : 'none';
+      majNoteMotif();
+      majPrenomGroupe();
+      if (!apercu3DPret) {             // image d'attente de la 3D
+        const ph = n ? { src: 'modeles/nuage.jpg', alt: 'AdhanBox Nuage, allumée' } : photoDe(state.finish);
+        if (ph) { apercuImg.src = ph.src; apercuImg.alt = ph.alt; }
+      }
+      montrerModele3D();
+      if (apercu3DPret) focusMotifFace();
+      updateQuoteLink();
+    }
+
+    // ─── Prenom : sur une plaque (obligatoire) ou sur le Nuage (facultatif) ───
+    const champPrenom = document.getElementById('prenom');
+    const notePrenom = document.getElementById('prenom-note');
+    const prenomPropre = () => state.prenom.normalize('NFC').replace(/[\u2019`]/g, "'").replace(/\s+/g, ' ').trim();
+    const prenomValide = () => { const p = prenomPropre(); return !p || ([...p].length <= 12 && PRENOM_OK.test(p)); };
+    function notePrenomBase() {
+      return estNuage()
+        ? 'Facultatif\u00a0: le prénom en relief sur le nuage du bouton, dans la couleur du châssis, en lettres latines ou arabes (12 caractères au plus).'
+        : 'En relief sur la plaque, dans la couleur du châssis, en lettres latines ou arabes (12 caractères au plus).';
+    }
+    // strict : au moment de commander, un prenom manquant sur une plaque est
+    // signale ; pendant la saisie, on ne gronde pas un champ encore vide.
+    function verifierPrenom(strict) {
+      if (!prenomPossible()) return true;          // champ cache : rien a verifier, rien d'envoye
+      const valide = prenomValide();
+      const manquant = estPlaque() && !prenomPropre();
+      const erreur = !valide || (strict && manquant);
+      champPrenom.classList.toggle('invalide', erreur);
+      champPrenom.setAttribute('aria-invalid', erreur ? 'true' : 'false');
+      notePrenom.classList.toggle('erreur', erreur);
+      let note = notePrenomBase();
+      if (!valide) {
+        note = 'Lettres latines ou arabes seulement (espace, trait d\u2019union et apostrophe acceptés), 12 caractères au plus.';
+      } else if (strict && manquant) {
+        note = 'Écrivez le prénom à mettre sur la plaque, ou choisissez un autre motif.';
+      } else {
+        const h = hauteurLettres();
+        if (h && h < 5) {
+          note = 'Prénom long\u00a0: les lettres feront environ ' + h.toFixed(1).replace('.', ',') + '\u00a0mm de haut' +
+            (estPlaque() && state.mandala !== 6 ? '. L\u2019Ovale, plus large, leur laisse un peu plus de place.' : '.');
+        }
+      }
+      notePrenom.textContent = note;
+      return valide && !manquant;
+    }
+    function majPrenomGroupe() {
+      document.getElementById('prenom-group').hidden = !prenomPossible();
+      document.getElementById('prenom-titre').textContent = estNuage() ? 'Prénom sur le nuage' : 'Prénom sur la plaque';
+      champPrenom.placeholder = estNuage() ? 'Facultatif — Adam, Maryam, آدم…' : 'Adam, Maryam, آدم…';
+      champPrenom.required = estPlaque();
+      verifierPrenom(false);
+      majNom3D();
+    }
+    champPrenom.addEventListener('input', () => {
+      state.prenom = champPrenom.value;
+      verifierPrenom(false);
+      updateQuoteLink();
+      quandPoliceNom(majNom3D);
+    });
+    // Un prenom deja tape (retour arriere, rechargement) compte tout de suite.
+    state.prenom = champPrenom.value;
+    majPrenomGroupe();
+    quandPoliceNom(() => verifierPrenom(false));   // mesures justes une fois la police la
 
     const mandalaBtns = document.querySelectorAll('[data-mandala]');
     mandalaBtns.forEach((btn) => {
       btn.addEventListener('click', () => {
         state.mandala = parseInt(btn.dataset.mandala, 10);
         selectIn(mandalaBtns, btn);
-        document.getElementById('mandala-color-group').style.display = state.mandala === 0 ? 'none' : 'block';
+        document.getElementById('mandala-color-group').style.display = motifVisible() ? 'block' : 'none';
+        majPrenomGroupe();
         updateQuoteLink();
         if (apercu3DPret) {            // sinon pret3D() chargera le motif de l'etat
           loadMandala(state.mandala);
@@ -530,9 +898,8 @@
     //     secours automatique : Payment Link direct (client_reference_id).
     const CHECKOUT_BACKEND = 'https://adhanbox-commande.vercel.app';
     const STRIPE_PAYMENT_LINK = 'https://buy.stripe.com/00w00kg6P7sb5Woe7LfjG01';
-    // 99 € depuis le 2 novembre 2026, le meme prix que
-    // commande_backend/api/checkout.js, qui fait foi.
-    const PRICE_EUR = 99;
+    // Prix : MODELES (99 € le Classique depuis le 2 novembre 2026, 109 € le
+    // Nuage), les memes que commande_backend/api/checkout.js, qui fait foi.
     const DOMICILE_EUR = 5;
 
     // ─── Livraison : point relais (offert) ou domicile (+5 €) ───
@@ -568,25 +935,54 @@
         .normalize('NFD').replace(/[̀-ͯ]/g, '')
         .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40);
     }
+    // Prix de la configuration : le modele, puis +5 € par option payante.
+    // Meme calcul que commande_backend/api/checkout.js, qui fait foi.
+    function prixConfig() {
+      const options = [];
+      if (state.finish === 'sur-mesure') options.push('châssis sur mesure');
+      if (motifVisible() && state.mandalaColor === 'sur-mesure') options.push((estNuage() ? 'décor' : 'motif') + ' sur mesure');
+      // Plaque : le prenom y est obligatoire, le supplement compte des le choix.
+      const p = prenomValide() ? prenomPropre() : '';
+      const nom = p ? ' «\u00a0' + p + '\u00a0»' : '';
+      if (estPlaque()) options.push('plaque au prénom' + nom);
+      else if (estNuage() && p) options.push('prénom' + nom);
+      const base = MODELES[state.modele].prix;
+      return { base: base, options: options, total: base + SUPPLEMENT_EUR * options.length };
+    }
+    const euros = (n) => (Number.isInteger(n) ? String(n) : n.toFixed(2).replace('.', ',')) + '\u00a0€';
+    // Le lien Stripe de secours est a 99 € : il ne sert que pour la
+    // configuration de base (Classique, teintes de la palette, sans prenom).
+    const secoursPossible = () => state.modele === 'classique' && !prixConfig().options.length;
+
     function updateQuoteLink() {
-      const finish = FINISHES[state.finish].label;
-      const motif = state.mandala === 0
-        ? 'Sans motif'
-        : 'Motif ' + state.mandala + ' « ' + (MOTIF_NOMS[state.mandala] || '') + ' » (' + MANDALA_COLORS[state.mandalaColor].label + ')';
+      const finish = teinteChassis().label;
       // référence lisible pour Stripe : chassis + motif (+ teinte)
-      let ref = 'chassis-' + slug(finish);
-      if (state.mandala === 0) {
+      let ref = (estNuage() ? 'nuage_' : '') + 'chassis-' + slug(finish);
+      if (!motifVisible()) {
         ref += '_sans-motif';
       } else {
-        ref += '_motif-' + state.mandala + '-' + slug(MANDALA_COLORS[state.mandalaColor].label);
+        ref += (estNuage() ? '_decor-' : '_motif-' + state.mandala + '-') + slug(teinteMotif().label);
       }
+      const prix = prixConfig();
       const cta = document.getElementById('config-cta');
-      cta.href = STRIPE_PAYMENT_LINK + '?client_reference_id=' + encodeURIComponent(ref);
-      const total = PRICE_EUR + (deliv.mode === 'domicile' ? DOMICILE_EUR : 0);
-      cta.textContent = 'Commander cette configuration — ' + total + ' €';
+      cta.href = secoursPossible() ? STRIPE_PAYMENT_LINK + '?client_reference_id=' + encodeURIComponent(ref) : '#commande';
+      const total = prix.total + (deliv.mode === 'domicile' ? DOMICILE_EUR : 0);
+      cta.textContent = 'Commander cette configuration — ' + euros(total);
       const note = document.getElementById('cta-note');
       if (note) note.textContent = 'Paiement sécurisé par Stripe · 3× sans frais possible · ' +
         (deliv.mode === 'domicile' ? 'livraison à domicile 5 €.' : 'point relais offert.');
+      // Recapitulatif des supplements au-dessus du bouton
+      const recap = document.getElementById('recap');
+      if (recap) {
+        recap.hidden = !prix.options.length;
+        recap.textContent = MODELES[state.modele].nom + ' ' + euros(prix.base) +
+          prix.options.map((o) => ' + ' + o + ' ' + euros(SUPPLEMENT_EUR)).join('');
+      }
+      // Barre d'achat (mobile)
+      const bp = document.getElementById('barre-prix'), bd = document.getElementById('barre-detail');
+      if (bp) bp.textContent = euros(prix.total);
+      if (bd) bd.textContent = 'ou 3 × ' + euros(Math.round(prix.total / 3 * 100) / 100) + ' · ' +
+        (deliv.mode === 'domicile' ? 'livraison 5 €' : 'point relais offert');
     }
     updateQuoteLink();
 
@@ -617,8 +1013,14 @@
     // down, réseau), on laisse suivre le lien Stripe de secours (cta.href).
     document.getElementById('config-cta').addEventListener('click', function (e) {
       const cta = e.currentTarget;
-      if (!CHECKOUT_BACKEND || cta.dataset.busy) return; // secours : lien direct
+      if (!verifierPrenom(true)) {      // le serveur le refuserait : on le dit ici
+        e.preventDefault();
+        champPrenom.focus();
+        return;
+      }
+      if (!CHECKOUT_BACKEND || (cta.dataset.busy && secoursPossible())) return; // secours : lien direct
       e.preventDefault();
+      if (cta.dataset.busy) return;
       cta.dataset.busy = '1';
       const prevText = cta.textContent;
       cta.textContent = 'Ouverture du paiement sécurisé…';
@@ -626,9 +1028,13 @@
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
+          modele: state.modele,
           finish: state.finish,
+          finishHex: state.finish === 'sur-mesure' ? state.finishHex : undefined,
           mandala: state.mandala,
           mandalaColor: state.mandalaColor,
+          mandalaHex: state.mandalaColor === 'sur-mesure' ? state.mandalaHex : undefined,
+          prenom: prenomPossible() ? (prenomPropre() || undefined) : undefined,
           livraison: deliv.enabled === false ? 'domicile' : deliv.mode,
           relais: null   // choisi apres le paiement (merci.html)
         })
@@ -639,10 +1045,13 @@
           else { throw new Error((d && d.error) || 'réponse invalide'); }
         })
         .catch(function () {
-          // Secours : Payment Link direct (la config passe en client_reference_id)
           delete cta.dataset.busy;
           cta.textContent = prevText;
-          window.location.href = cta.href;
+          // Secours : Payment Link direct (la config passe en client_reference_id),
+          // seulement pour la configuration de base : il est a 99 €.
+          if (secoursPossible()) { window.location.href = cta.href; return; }
+          const note = document.getElementById('cta-note');
+          if (note) note.textContent = 'Le paiement n\u2019a pas pu s\u2019ouvrir. Réessayez dans un instant ; si cela persiste, écrivez-nous à contact@adhanbox.fr.';
         });
     });
 

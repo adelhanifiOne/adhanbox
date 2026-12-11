@@ -845,6 +845,13 @@
       min-height: 380px;
       overflow: hidden;
     }
+    /* Ordinateur (09/12/2026) : la colonne des reglages s'est allongee
+       (modele, prenom) ; sans format fixe, l'apercu s'etirait sur toute sa
+       hauteur et la 3D ne montrait plus qu'un morceau du boitier. Format
+       3:4 (celui des photos) et colle en haut pendant qu'on fait defiler. */
+    @media (min-width: 981px) {
+      .config-viewport { position: sticky; top: 6.5rem; align-self: start; aspect-ratio: 3 / 4; }
+    }
     #canvas3d { position: absolute; inset: 0; }
     /* Aperçu : la photo réelle d'abord, la 3D (three.js) seulement à la demande */
     #apercu-photo {
@@ -938,6 +945,66 @@
       border-color: var(--emerald);
       color: #FFF;
     }
+    /* Modeles (09/12/2026) : une vignette par modele, prix dessous */
+    .modeles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.6rem; }
+    .modele-btn {
+      display: flex; flex-direction: column; align-items: center; gap: 0.15rem;
+      background: var(--ivory); border: 1px solid var(--line); border-radius: 14px;
+      padding: 0.4rem 0.4rem 0.55rem; cursor: pointer; font-family: var(--font-body);
+      color: var(--ink); transition: border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+    .modele-btn img {
+      width: 100%; height: auto; aspect-ratio: 3 / 4; object-fit: cover;
+      border-radius: 10px; background: #FFF; margin-bottom: 0.25rem;
+    }
+    .modele-btn:hover { border-color: var(--emerald); }
+    .modele-btn.active { border-color: var(--emerald); box-shadow: 0 0 0 3px rgba(12, 91, 69, 0.18); }
+    .modele-nom { font-size: 0.82rem; font-weight: 600; line-height: 1.2; text-align: center; }
+    .modele-prix { font-size: 0.78rem; color: var(--gold-deep); font-weight: 600; }
+    .modele-btn.bientot img { opacity: 0.55; }
+    .modele-btn.bientot .modele-prix { color: var(--muted); font-weight: 500; font-style: italic; }
+    @media (max-width: 480px) {
+      .modeles { gap: 0.4rem; }
+      .modele-nom { font-size: 0.74rem; }
+    }
+
+    /* Couleur sur mesure : une pastille « roue chromatique » ouvre le
+       selecteur natif ; une fois choisie, la teinte s'affiche au centre. */
+    .swatch-roue {
+      position: relative; overflow: hidden;
+      background: conic-gradient(#E53935, #FDD835, #43A047, #00ACC1, #1E88E5, #8E24AA, #E53935);
+    }
+    .swatch-roue::after {
+      content: ""; position: absolute; inset: 9px; border-radius: 50%;
+      background: var(--teinte, #FFF); box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.12);
+    }
+    .swatch-roue input {
+      position: absolute; inset: 0; width: 100%; height: 100%;
+      opacity: 0; cursor: pointer; border: 0; padding: 0;
+    }
+    .option-prix {
+      display: inline-block; margin-left: 0.35rem; padding: 0.05rem 0.45rem; border-radius: 999px;
+      background: var(--gold-soft); color: var(--gold-deep); letter-spacing: 0; text-transform: none; font-size: 0.75rem;
+    }
+
+    /* Sous-titre des plaques au prenom, sous les motifs */
+    .sous-label {
+      display: block; margin: 0.9rem 0 0.55rem; font-size: 0.8rem; font-weight: 600; color: var(--muted);
+    }
+    /* Prenom */
+    .prenom-champ {
+      width: 100%; max-width: 22rem; font: inherit; font-size: 1rem; color: var(--ink);
+      background: var(--ivory); border: 1px solid var(--line); border-radius: 12px;
+      padding: 0.6rem 0.85rem;
+    }
+    .prenom-champ:focus { outline: none; border-color: var(--emerald); box-shadow: 0 0 0 3px rgba(12, 91, 69, 0.18); }
+    .prenom-champ.invalide { border-color: #B23A3A; }
+    .control-note.erreur { color: #B23A3A; }
+
+    /* Recapitulatif des supplements, juste au-dessus du bouton */
+    .recap { font-size: 0.88rem; color: var(--ink); margin: 0 0 -0.6rem; line-height: 1.5; }
+    .recap b { color: var(--gold-deep); }
+
     @media (max-width: 980px) {
       .configurator-panel { grid-template-columns: 1fr; }
       .config-viewport { min-height: 320px; }
