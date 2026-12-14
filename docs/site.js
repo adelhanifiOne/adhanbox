@@ -8,9 +8,10 @@
   var LOGO_SVG =
     '<img class="logo-mark" src="logo-app.png" alt="" aria-hidden="true" width="38" height="38">';
 
-  // Bouton « Commander » dans l'en-tete de toutes les pages. Sur la page de
-  // commande elle-meme, il descend au panneau des choix (#commande).
-  var CTA_HREF = page === 'personnaliser' ? '#commande' : 'personnaliser.html';
+  // Bouton « Commander » dans l'en-tete de toutes les pages, SAUF la page
+  // Personnaliser (retire le 14/12/2026, demande d'Adel) : il y faisait doublon
+  // avec la barre du bas et affichait 99 € quand une option porte le total plus haut.
+  var CTA_HREF = 'personnaliser.html';
   // Prix affiche : 99 € depuis le 2 novembre 2026, le meme que
   // commande_backend/api/checkout.js, qui fait foi.
   var PRIX = '99';
@@ -18,7 +19,7 @@
     '<header id="header">' +
       '<div class="container nav-bar">' +
         '<a href="index.html" class="logo" aria-label="AdhanBox — Accueil">' + LOGO_SVG + 'Adhan<span>Box</span></a>' +
-        '<a href="' + CTA_HREF + '" class="btn btn-gold nav-cta">Commander<span class="nav-cta-prix"> · ' + PRIX + ' €</span></a>' +
+        (page === 'personnaliser' ? '' : '<a href="' + CTA_HREF + '" class="btn btn-gold nav-cta">Commander<span class="nav-cta-prix"> · ' + PRIX + ' €</span></a>') +
       '</div>' +
     '</header>' +
     '<button class="burger" id="burger" aria-label="Ouvrir le menu" aria-expanded="false" aria-controls="menu-overlay">' +
