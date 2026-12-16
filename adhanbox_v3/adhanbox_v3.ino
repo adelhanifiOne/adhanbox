@@ -2,7 +2,7 @@
 // - Starts an AP when a long-press is detected on CONFIG_BUTTON_PIN
 // - Serves a small webpage that requests navigator.geolocation and POSTs lat/lon
 // - Stores lat/lon/accuracy/timestamp in Preferences (NVS)
-//Version: 3.0.62 (AdhanBox V3 / HW v3)
+//Version: 3.0.63 (AdhanBox V3 / HW v3)
 #include <Arduino.h>
 #include <esp_mac.h>   // esp_read_mac() : MAC eFuse, lisible sans Wi-Fi
 #include <Wire.h>
@@ -45,6 +45,8 @@ static inline void securiser(WiFiClientSecure &c) {
 #include <AudioGeneratorWAV.h>
 #include <AudioFileSourceSD.h>
 #include <AudioFileSourceBuffer.h>
+#include "appui_long.h"    // [RAZ] remise a zero au bouton
+#include "bruit_ocean.h"   // [BRUIT BLANC] bruit d'ocean calcule par la carte
 #include <Adafruit_NeoPixel.h>
 // ESP32 LEDC helpers (provides ledcSetup, ledcAttachPin, ledcWrite)
 #include <esp32-hal-ledc.h>
@@ -663,6 +665,7 @@ class I2SAudio {
   AudioOutputI2S        *out = nullptr;
   AudioGeneratorMP3     *mp3 = nullptr;
   AudioGeneratorWAV     *wav = nullptr;
+  AudioGeneratorOcean   *oce = nullptr;   // [BRUIT BLANC]
   AudioFileSource       *src = nullptr;   // SD ou flux HTTPS
   AudioFileSourceBuffer *buf = nullptr;
   float gain = 0.5f;
@@ -800,7 +803,13 @@ class I2SAudio {
   void volume(int v) {
     if (v < 0) v = 0; if (v > 30) v = 30;
     gain = (v / 30.0f) * 0.8f;
-    if (out) out->SetGain(gain);
+    // [BRUIT BLANC] Le bruit d'ocean a son propre volume. Un adhan regle le sien
+    // AVANT de lancer la lecture : applique tout de suite, il ferait hurler
+    // l'ocean a cote du berceau pendant sa descente. Il prend effet apres stop().
+    if (out && !oce) out->SetGain(gain);
+  }
+  void volumeBruit(int v) {
+    if (oce && out) out->SetGain((constrain(v, 0, 30) / 30.0f) * 0.8f);
   }
   // Position et taille AVANT de tout detruire, pour la fiche de coupure.
   void noterAvantStop(const char *cause) {
@@ -812,6 +821,21 @@ class I2SAudio {
     if (cause) noterAvantStop(cause);
     if (mp3) { mp3->stop(); delete mp3; mp3 = nullptr; }
     if (wav) { wav->stop(); delete wav; wav = nullptr; }
+    if (oce) {
+      // [BRUIT BLANC] Descente de 0,8 s, puis le temps que le DMA se vide : un
+      // arret net reveillerait l'enfant. Puis le volume general reprend.
+      oce->eteindre();
+      _paused = false;
+      uint32_t t0 = millis(), fini = 0;
+      while (millis() - t0 < 1500) {
+        oce->loop();
+        if (!fini && oce->eteint()) fini = millis();
+        if (fini && millis() - fini > 250) break;
+        delay(1);
+      }
+      oce->stop(); delete oce; oce = nullptr;
+      out->SetGain(gain);
+    }
     if (buf) { delete buf; buf = nullptr; }
     if (src) { delete src; src = nullptr; }
     // [FLUX] Anneau fourni par nous : personne d'autre ne le libere. APRES
@@ -1057,6 +1081,27 @@ class I2SAudio {
     _genFlux++;
     return 1;
   }
+  // [BRUIT BLANC] Lance le bruit d'ocean. Ni carte SD ni Wi-Fi. Pas les 900 ms de
+  // silence de lancer() : le son monte deja en 4 s, l'ampli a le temps de se caler.
+  bool jouerBruit(int vol) {
+    Garde g(this);
+    if (mp3 || wav) stop("bruit blanc"); else stop();
+    if (!out) return false;
+    g_blocage.raz();
+    libererBlePourLeSon();
+    _urlFlux[0] = 0;
+    _repliFlux[0] = 0;
+    abandonnerSynchro();
+    if (!dimensionnerCoussin()) { miette("RAM audio insuffisante", g_blocage.dmaLibre); return false; }
+    oce = new AudioGeneratorOcean();
+    if (!oce) return false;
+    volumeBruit(vol);
+    miette("ouverture canal audio", g_blocage.dmaLibre);
+    if (!oce->begin(nullptr, out)) { delete oce; oce = nullptr; out->SetGain(gain); miette("repos"); return false; }
+    miette("bruit blanc");
+    return true;
+  }
+  bool estBruit() { Garde g(this); return oce && oce->isRunning(); }
   bool isStream() const { return _flux; }
   const char* urlFlux() const { return _urlFlux; }
   const char* repliFlux() const { return _repliFlux; }
@@ -1072,7 +1117,7 @@ class I2SAudio {
     snprintf(path, sizeof(path), "/MP3/%04d.mp3", track);
     return playPath(path);
   }
-  bool isRunning() { Garde g(this); return (mp3 && mp3->isRunning()) || (wav && wav->isRunning()); }
+  bool isRunning() { Garde g(this); return (mp3 && mp3->isRunning()) || (wav && wav->isRunning()) || (oce && oce->isRunning()); }
   void pump() {
     Garde g(this);
     if (_paused) {
@@ -1083,6 +1128,7 @@ class I2SAudio {
       if (out) { int16_t s[2] = {0, 0}; while (out->ConsumeSample(s)) {} }
       return;
     }
+    if (oce) { oce->loop(); return; }      // [BRUIT BLANC] ni fin ni panne possible
     // Le decodeur rend faux a la fin du fichier, mais AUSSI quand la source ne
     // lui donne plus rien (trois lectures SD a zero octet de suite). La position
     // fait la difference : a moins de 8 Ko de la fin, c'est la fin.
@@ -1107,6 +1153,23 @@ class I2SAudio {
 };
 
 I2SAudio audio;
+
+// ── [BRUIT BLANC] ───────────────────────────────────────────────────────────
+// Bruit d'ocean pour endormir un bebe, demande d'Adel pour SA box (11/12/2026).
+// N'existe que si « bruit_ok » est vrai en NVS. Cette cle n'est posee que par une
+// compilation faite expres (-DBRUIT_BLANC_DEFAUT=1) et survit aux mises a jour :
+// partout ailleurs la route repond 404 et le bouton se comporte comme avant.
+#ifndef BRUIT_BLANC_DEFAUT
+#define BRUIT_BLANC_DEFAUT 0
+#endif
+#define BRUIT_VOLUME_DEFAUT 4
+#define BRUIT_REPRISE_MAX_MS (20UL * 60UL * 1000UL)
+bool g_bruitPermis = false;
+int  g_bruitVol = BRUIT_VOLUME_DEFAUT;   // 0..30, separe du volume general
+uint32_t g_bruitReprise = 0;             // millis() de l'adhan qui l'a interrompu, 0 = rien a reprendre
+bool bruitLancer(const char *qui);
+void bruitTick();
+void handleBruit();
 
 // Broche d interruption du RTC RX-8025T (/INT -> cette broche)
 #ifndef RTC_INT_PIN
@@ -1483,6 +1546,19 @@ const char index_html[] PROGMEM = R"HTML(
   <div class="msg" id="btnMsg"></div>
 </div>
 
+<div class="card hidden" id="bruitCard">
+  <h2>🌊 Bruit d'océan</h2>
+  <p class="hint">Pour endormir bébé. Deux appuis rapides sur le bouton de la box
+  le lancent, un appui l'arrête. L'adhan passe devant, puis l'océan reprend.</p>
+  <div class="btn-row">
+    <button class="btn-emerald" id="bruitOn">▶ Lancer</button>
+    <button class="btn-red" id="bruitOff">■ Arrêter</button>
+  </div>
+  <p>Volume : <b id="bruitVolTxt">…</b></p>
+  <input type="range" id="bruitVol" min="1" max="20" step="1">
+  <div class="msg" id="bruitMsg"></div>
+</div>
+
 <div class="card hidden" id="usineCard">
   <h2>🧹 Remise à zéro</h2>
   <p class="hint">Avant de donner ou de revendre ce boîtier : efface le Wi-Fi
@@ -1588,6 +1664,22 @@ const char index_html[] PROGMEM = R"HTML(
   $('btnCouper').onclick = function(){ btnRegler(false); };
   $('btnRallumer').onclick = function(){ btnRegler(true); };
   btnLire();
+
+  // ── Bruit d'ocean : la carte n'apparait que sur les box qui l'ont ──
+  var bruitPeindre = function(j){
+    $('bruitCard').classList.remove('hidden');
+    $('bruitVol').value = j.volume;
+    $('bruitVolTxt').textContent = j.volume;
+    $('bruitMsg').textContent = j.bruit_actif ? '🌊 En cours' : (j.apres_adhan ? "Reprend après l'adhan" : '');
+  };
+  var bruitAppel = function(q){
+    return fetch('/api/bruit' + q).then(function(r){ if(!r.ok) throw 0; return r.json(); }).then(bruitPeindre);
+  };
+  var bruitErreur = function(){ $('bruitMsg').textContent = '❌ La box n\'a pas répondu.'; };
+  bruitAppel('').catch(function(){});
+  $('bruitOn').onclick = function(){ bruitAppel('?actif=1').catch(bruitErreur); };
+  $('bruitOff').onclick = function(){ bruitAppel('?actif=0').catch(bruitErreur); };
+  $('bruitVol').onchange = function(){ bruitAppel('?volume=' + this.value).catch(bruitErreur); };
 
   $('usineBtn').onclick=function(){
     var attendu = $('usineId').textContent.trim();
@@ -1931,6 +2023,15 @@ void handleSetVolume() {
   int vol = (int)round(v);
   if (vol < 0) vol = 0;
   if (vol > 30) vol = 30;
+  if (audio.estBruit()) {            // [BRUIT BLANC] on regle ce qu'on entend, pas l'adhan
+    g_bruitVol = vol;
+    audio.volumeBruit(vol);
+    prefs.begin("adhancfg", false);
+    prefs.putInt("bruit_vol", vol);
+    prefs.end();
+    server.send(200, "text/plain", "OK");
+    return;
+  }
   prefs.begin("adhancfg", false);
   prefs.putInt("volume", vol);
   prefs.end();
@@ -1944,6 +2045,7 @@ void handleGetVolume() {
   prefs.begin("adhancfg", true);
   int vol = prefs.getInt("volume", 20);
   prefs.end();
+  if (audio.estBruit()) vol = g_bruitVol;   // [BRUIT BLANC]
   char buf[64];
   snprintf(buf, sizeof(buf), "{\"vol\":%d}", vol);
   server.send(200, "application/json", String(buf));
@@ -2377,7 +2479,7 @@ void handleOtaUploadComplete() {
 // GET /api/firmware/version
 void handleFirmwareVersion() {
   server.send(200, "application/json",
-              "{\"version\":\"3.0.62\",\"hardware\":\"v3\",\"build\":\"" __DATE__ " " __TIME__ "\"}");
+              "{\"version\":\"3.0.63\",\"hardware\":\"v3\",\"build\":\"" __DATE__ " " __TIME__ "\"}");
 }
 
 // Returns true if the request carries the correct API key (or if token not yet set).
@@ -2424,7 +2526,9 @@ void handleAudioStatus() {
   char buf[256];
   snprintf(buf, sizeof(buf),
            "{\"playing\":%s,\"paused\":%s,\"source\":\"%s\",\"file\":\"%s\",\"pos\":%lu,\"size\":%lu,\"volume\":%d}",
-           ((isPlaying && audio.isRunning()) || g_enchainement) ? "true" : "false",
+           // [BRUIT BLANC] jamais annonce comme une lecture : a son arret, l'app
+           // croirait une sourate finie et enchainerait la suivante.
+           ((isPlaying && audio.isRunning() && !audio.estBruit()) || g_enchainement) ? "true" : "false",
            audio.isPaused() ? "true" : "false",
            audio.isStream() ? "flux" : "sd",
            audio.currentPath(),
@@ -2491,11 +2595,11 @@ void handleDeviceInfo() {
   char buf[512];
   if (pairingWindow || hasValidToken) {
     snprintf(buf, sizeof(buf),
-             "{\"version\":\"3.0.62\",\"hardware\":\"v3\",\"hostname\":\"%s\",\"device_id\":\"%s\",\"token\":\"%s\",\"ota_pass\":\"%s\"}",
+             "{\"version\":\"3.0.63\",\"hardware\":\"v3\",\"hostname\":\"%s\",\"device_id\":\"%s\",\"token\":\"%s\",\"ota_pass\":\"%s\"}",
              OTA_HOSTNAME, deviceIdHex().c_str(), _apiToken.c_str(), _otaPass.c_str());
   } else {
     snprintf(buf, sizeof(buf),
-             "{\"version\":\"3.0.62\",\"hardware\":\"v3\",\"hostname\":\"%s\",\"device_id\":\"%s\",\"paired\":true}",
+             "{\"version\":\"3.0.63\",\"hardware\":\"v3\",\"hostname\":\"%s\",\"device_id\":\"%s\",\"paired\":true}",
              OTA_HOSTNAME, deviceIdHex().c_str());
   }
   server.send(200, "application/json", buf);
@@ -4153,6 +4257,7 @@ void setupServerRoutes() {
   server.on("/api/diag", HTTP_GET, handleDiag);
   server.on("/api/journal", HTTP_GET, handleJournal);   // [JOURNAL 3.0.60] ne coupe PAS le son
   server.on("/api/bouton", HTTP_GET, handleBouton);          // [BOUTON] capteur tactile
+  server.on("/api/bruit", HTTP_GET, handleBruit);            // [BRUIT BLANC]
   server.on("/api/mosquee", HTTP_GET, handleMosqueeGet);     // [MOSQUEE] etat + sujets MQTT
   server.on("/api/mosquee", HTTP_POST, handleMosqueeSet);    // [MOSQUEE] activer / regler
   server.on("/api/direct", HTTP_GET, handleDirect);          // [DIRECT] Wi-Fi de la box
@@ -4255,7 +4360,200 @@ uint32_t g_btnActions = 0;    // appuis retenus (une action a ete faite)
 uint32_t g_btnIgnores = 0;    // appuis rejetes (trop courts, ou fenetre bruyante)
 uint32_t g_btnMaxMs   = 0;    // plus long maintien observe, en ms
 
+// ── [BRUIT BLANC] Simple et double clic ─────────────────────────────────────
+// Le bouton est lu toutes les 5 ms par une minuterie, pas par loop() : une requete
+// de l'application peut retenir loop() 100 ms et avaler un clic.
+#define CLIC_MIN_MS      35    // un clic de double clic ; seul, il en faut 80 comme avant
+#define CLIC_SIMPLE_MS   80
+#define CLIC_ECART_MS   450    // attente du deuxieme clic
+static int g_clicRepos = HIGH;
+static volatile bool     g_clicTenu = false;
+static volatile uint32_t g_clicT0 = 0, g_clicN = 0;
+static volatile uint32_t g_clicDebut[4], g_clicDuree[4];
+static bool g_razVert = false;      // [RAZ] clignotement affiche, en attente de la confirmation
+static bool g_razOublier = false;   // [RAZ] le double clic doit ignorer ce qui vient de se passer
+
+static void clicEchantillon(void *) {
+  static uint8_t memes = 0;
+  const bool brut = digitalRead(CONFIG_BUTTON_PIN) != g_clicRepos;
+  if (brut == g_clicTenu) { memes = 0; return; }
+  if (++memes < 3) return;             // anti-rebond : trois lectures de suite
+  memes = 0;
+  const uint32_t m = millis();
+  if (brut) g_clicT0 = m;
+  else {
+    g_clicDebut[g_clicN & 3] = g_clicT0;
+    g_clicDuree[g_clicN & 3] = m - g_clicT0;
+    g_clicN = g_clicN + 1;
+  }
+  g_clicTenu = brut;
+}
+
+// Lance la lecture par minuterie. Une seule fois, pour le double clic comme pour
+// l'appui long. Faux la premiere fois : l'appelant laisse passer ce tour.
+static bool clicPret(int repos) {
+  static bool arme = false;
+  if (arme) return true;
+  g_clicRepos = repos;
+  esp_timer_handle_t t = nullptr;
+  esp_timer_create_args_t a = {};
+  a.callback = clicEchantillon;
+  a.name = "bouton";
+  if (esp_timer_create(&a, &t) == ESP_OK) esp_timer_start_periodic(t, 5000);
+  arme = true;
+  return false;
+}
+
+// Ce que fait un appui seul quand rien ne joue : la lumiere suivante.
+static void sceneSuivante() {
+  ledCustomActive = false;   // le bouton reprend la main sur la couleur libre
+  do {
+    ledScenario = (ledScenario + 1) % TOTAL_SCENES;
+  } while(ledScenario == BLINK_INDEX || ledScenario == SCENE_PRAYER);  // sauter clignotant AP + scene priere
+  if(ledScenario == 0){ setLedDuty(0); if(useAddressableLEDs) stripSetAll(0,0,0); }
+  prefs.begin("adhancfg", false);
+  prefs.putInt("led_scenario", ledScenario);
+  prefs.putBool("led_custom", false);
+  prefs.end();
+}
+
+// Un son joue   : l'appui l'arrete tout de suite, et un deuxieme clic dans la
+//                 foulee ne fait rien (un double clic arrete donc l'ocean).
+// Rien ne joue  : un clic = lumiere suivante (apres l'attente du deuxieme),
+//                 deux clics = bruit d'ocean.
+static void boutonDoubleClic() {
+  static uint32_t vus = 0, t0Traite = 0, fin1 = 0, duree1 = 0;
+  static uint32_t muetDe = 0, muetDuree = 0;   // clics nes dans cette fenetre : ignores
+  static bool attente = false;
+  if (!clicPret(digitalRead(CONFIG_BUTTON_PIN))) return;
+  if (g_razOublier) {                  // [RAZ] le maintien de 10 s n'est pas un clic
+    g_razOublier = false;
+    vus = g_clicN; t0Traite = g_clicT0; attente = false;
+    return;
+  }
+  // Memes fenetres aveugles qu'avant : demarrage et association Wi-Fi.
+  if (!boutonActif || wifiConnectState == WCS_CONNECTING || millis() < 5000) {
+    if (vus != g_clicN) { g_btnIgnores += g_clicN - vus; vus = g_clicN; }
+    t0Traite = g_clicT0; attente = false;
+    return;
+  }
+  auto arreter = [&](uint32_t t0) {
+    t0Traite = t0; attente = false; g_btnActions++;
+    stopPlay("bouton tactile");
+    g_coupure.boutonMs = 1;
+    muetDe = t0; muetDuree = millis() - t0 + 450;   // stopPlay() a laisse descendre l'ocean
+  };
+  if (isPlaying && g_clicTenu && g_clicT0 != t0Traite && g_clicT0 - muetDe >= muetDuree
+      && millis() - g_clicT0 >= CLIC_SIMPLE_MS) {
+    arreter(g_clicT0);
+    return;
+  }
+  while (vus != g_clicN) {
+    const uint32_t debut = g_clicDebut[vus & 3], duree = g_clicDuree[vus & 3];
+    vus++;
+    if (duree > g_btnMaxMs) g_btnMaxMs = duree;
+    if (debut == t0Traite) { if (g_coupure.boutonMs == 1) g_coupure.boutonMs = duree; continue; }
+    if (debut - muetDe < muetDuree) continue;
+    if (duree < CLIC_MIN_MS) { g_btnIgnores++; continue; }
+    if (isPlaying) {
+      // Deux tapes tres breves arretent aussi l'ocean, comme elles l'ont lance.
+      const bool deux = audio.estBruit() && attente && debut - fin1 <= CLIC_ECART_MS;
+      if (deux || duree >= CLIC_SIMPLE_MS) { arreter(debut); return; }
+      g_btnIgnores++;
+      attente = true; fin1 = debut + duree; duree1 = duree;
+      continue;
+    }
+    if (attente && debut - fin1 <= CLIC_ECART_MS) {
+      attente = false; g_btnActions += 2;
+      Serial.println("[BRUIT] double clic");
+      bruitLancer("le double clic");
+      muetDe = debut; muetDuree = millis() - debut + 450;
+      continue;
+    }
+    attente = true; fin1 = debut + duree; duree1 = duree;
+  }
+  if (attente && !g_clicTenu && millis() - fin1 > CLIC_ECART_MS) {
+    attente = false;
+    if (isPlaying) return;             // un son est parti entre-temps
+    if (duree1 >= CLIC_SIMPLE_MS) { g_btnActions++; sceneSuivante(); }
+    else g_btnIgnores++;
+  }
+}
+
+// ── [RAZ] Remise a zero au bouton ───────────────────────────────────────────
+// 10 s d'appui -> clignotement rouge/vert 5 s -> un nouvel appui pendant ce temps
+// efface tout, comme « Tout effacer » dans la page de la box, mais sans reseau.
+static void usineEffacer(char *buf, size_t n);
+
+// Poussoir ou capteur tactile ? Un poussoir relache laisse la ligne en l'air :
+// elle suit les tirages internes de la puce. Le TTP223 impose son niveau, quel
+// que soit le tirage. Poussoir tenu au demarrage : la ligne est a la masse, on
+// ne sait pas encore ; la question est reposee quand elle remonte.
+static bool boutonEstPoussoir() {
+  static bool poussoir = false;
+  static uint32_t prochain = 0;
+  if (poussoir || (int32_t)(millis() - prochain) < 0) return poussoir;
+  prochain = millis() + 1000;
+  if (digitalRead(CONFIG_BUTTON_PIN) != HIGH) return false;
+  pinMode(CONFIG_BUTTON_PIN, INPUT_PULLDOWN);
+  delayMicroseconds(200);
+  const bool suitEnBas = digitalRead(CONFIG_BUTTON_PIN) == LOW;
+  pinMode(CONFIG_BUTTON_PIN, INPUT_PULLUP);
+  delayMicroseconds(200);
+  poussoir = suitEnBas && digitalRead(CONFIG_BUTTON_PIN) == HIGH;
+  if (poussoir) Serial.println("[RAZ] bouton poussoir reconnu : remise a zero au bouton possible");
+  return poussoir;
+}
+
+// Vrai : le bouton est occupe par la remise a zero, rien d'autre ne doit le lire.
+static bool razBouton() {
+  static AppuiLong appui;
+  static bool sceneNotee = false, customAvant = false;
+  static uint32_t sceneT0 = 0;
+  static int sceneAvant = 0;
+  if (!boutonActif || !boutonEstPoussoir()) return false;
+  if (!clicPret(HIGH)) return false;
+  // L'appui change de lumiere des son debut : on note celle d'avant pour la
+  // rendre si l'appui devient un maintien.
+  if (g_clicTenu && (!sceneNotee || sceneT0 != g_clicT0)) {
+    sceneNotee = true; sceneT0 = g_clicT0;
+    sceneAvant = ledScenario; customAvant = ledCustomActive;
+  }
+  switch (appui.tick(millis(), isPlaying, g_clicTenu, g_clicT0, g_clicN, g_clicDebut, g_clicDuree)) {
+    case AppuiLong::ALLUMER:
+      Serial.println("[RAZ] 10 s d'appui : rouge/vert 5 s, un nouvel appui efface tout");
+      if (ledScenario != sceneAvant || ledCustomActive != customAvant) {
+        ledScenario = sceneAvant; ledCustomActive = customAvant;
+        prefs.begin("adhancfg", false);
+        prefs.putInt("led_scenario", ledScenario);
+        prefs.putBool("led_custom", ledCustomActive);
+        prefs.end();
+      }
+      g_razOublier = true;
+      break;
+    case AppuiLong::ETEINDRE:
+      Serial.println("[RAZ] pas de confirmation : rien n'est efface");
+      g_razOublier = true;
+      break;
+    case AppuiLong::EFFACER: {
+      char buf[160];
+      usineEffacer(buf, sizeof(buf));
+      Serial.printf("[RAZ] remise a zero au bouton -> %s\n", buf);
+      delay(400);
+      ESP.restart();
+      break;
+    }
+    default: break;
+  }
+  g_razVert = appui.vert();
+  return g_razVert;
+}
+
 void checkConfigButton(){
+#if !MESURE_TACTILE
+  if (razBouton()) return;          // [RAZ]
+  if (g_bruitPermis) { boutonDoubleClic(); return; }
+#endif
   static bool inited = false;
   static int idleLevel = HIGH;      // niveau de repos capture au 1er passage
   static int lastState = HIGH;
@@ -4317,15 +4615,7 @@ void checkConfigButton(){
         // d'elle-meme. Eteindre effacait le choix de l'utilisateur, et rendait un
         // appui volontaire indiscernable d'un redemarrage (demande d'Adel, 09/09).
       } else {
-        ledCustomActive = false;   // le bouton reprend la main sur la couleur libre
-        do {
-          ledScenario = (ledScenario + 1) % TOTAL_SCENES;
-        } while(ledScenario == BLINK_INDEX || ledScenario == SCENE_PRAYER);  // sauter clignotant AP + scene priere
-        if(ledScenario == 0){ setLedDuty(0); if(useAddressableLEDs) stripSetAll(0,0,0); }
-        prefs.begin("adhancfg", false);
-        prefs.putInt("led_scenario", ledScenario);
-        prefs.putBool("led_custom", false);
-        prefs.end();
+        sceneSuivante();
       }
     }
   }
@@ -5218,6 +5508,8 @@ bool playTrack(int track) {
 // autres), puis tout adhan d'origine present. Le 3 n'est jamais un repli hors
 // Fajr : sa formule n'appartient qu'a l'aube. Rend la piste jouee, 0 si aucune.
 int jouerAdhan(int track, bool fajr) {
+  // [BRUIT BLANC] L'adhan passe devant ; bruitTick() relancera l'ocean apres lui.
+  if (audio.estBruit()) g_bruitReprise = millis() | 1;
   if (track >= 2 && playTrack(track)) return track;
   // [3.0.59] Refus faute de RAM DMA : un telechargement en cours la rend en
   // une seconde environ (playPath le fait abandonner). On redonne sa chance a
@@ -5559,6 +5851,9 @@ void rattraperAdhanInterrompu() {
 }
 
 void stopPlay(const char *cause) {
+  // [BRUIT BLANC] Arreter l'ocean, c'est ne plus le vouloir. Arreter l'ADHAN qui
+  // l'avait interrompu, non : l'ocean revient, le bebe dort toujours.
+  if (audio.estBruit()) g_bruitReprise = 0;
   audio.noterAvantStop(cause);
   shouldPlayDuaaAfterAdhan = false;
   adhanTrackBeforeDuaa = 0;
@@ -5578,6 +5873,66 @@ void stopPlay(const char *cause) {
   prefs.end();
   audio.volume(storedVol);
   Serial.println("[Audio] Lecture stoppee");
+}
+
+// ── [BRUIT BLANC] Lancement, reprise apres l'adhan, commande ────────────────
+bool bruitLancer(const char *qui) {
+  if (!g_bruitPermis) return false;
+  if (audio.estBruit()) return true;
+  // Un adhan (ou sa duaa) joue : il va au bout, l'ocean part derriere lui.
+  if (isPlaying && prayerPrevLedScenario >= 0) { g_bruitReprise = millis() | 1; return true; }
+  if (isPlaying) stopPlay("bruit blanc");
+  g_bruitReprise = 0;
+  if (!audio.jouerBruit(g_bruitVol)) {
+    Serial.println("[BRUIT] impossible d'ouvrir le son");
+    return false;
+  }
+  isPlaying = true;
+  Serial.printf("[BRUIT] ocean lance par %s, volume %d\n", qui, g_bruitVol);
+  return true;
+}
+
+// Appelee a chaque tour de loop() : l'adhan est fini, l'ocean revient.
+void bruitTick() {
+  static uint32_t calmeDepuis = 0;
+  if (!g_bruitReprise) { calmeDepuis = 0; return; }
+  if (millis() - g_bruitReprise > BRUIT_REPRISE_MAX_MS) { g_bruitReprise = 0; return; }
+  if (isPlaying || audio.isRunning() || g_enchainement) { calmeDepuis = 0; return; }
+  if (!calmeDepuis) { calmeDepuis = millis() | 1; return; }
+  if (millis() - calmeDepuis < 2500) return;
+  calmeDepuis = 0;
+  bruitLancer("la fin de l'adhan");
+}
+
+// GET /api/bruit               -> etat
+// GET /api/bruit?actif=1|0     -> lance | arrete
+// GET /api/bruit?bascule=1     -> l'un ou l'autre
+// GET /api/bruit?volume=0..30  -> son volume a lui, retenu
+// Sans cle d'API, comme /api/bouton et pour la meme raison : une page web ou un
+// raccourci iPhone doivent pouvoir l'appeler depuis le reseau de la maison.
+void handleBruit() {
+  if (!g_bruitPermis) { server.send(404, "text/plain", "Not found"); return; }
+  if (server.hasArg("volume")) {
+    g_bruitVol = constrain((int)server.arg("volume").toInt(), 0, 30);
+    audio.volumeBruit(g_bruitVol);
+    prefs.begin("adhancfg", false);
+    prefs.putInt("bruit_vol", g_bruitVol);
+    prefs.end();
+  }
+  const bool voulu = audio.estBruit() || g_bruitReprise;
+  int ordre = -1;
+  if (server.hasArg("actif")) ordre = server.arg("actif").toInt() != 0;
+  else if (server.hasArg("bascule")) ordre = !voulu;
+  bool ok = true;
+  if (ordre == 1) ok = bruitLancer("la commande");
+  else if (ordre == 0) {
+    g_bruitReprise = 0;
+    if (audio.estBruit()) stopPlay("bruit blanc");
+  }
+  char buf[120];
+  snprintf(buf, sizeof(buf), "{\"ok\":%s,\"bruit_actif\":%d,\"apres_adhan\":%d,\"volume\":%d}",
+           ok ? "true" : "false", audio.estBruit() ? 1 : 0, g_bruitReprise ? 1 : 0, g_bruitVol);
+  server.send(ok ? 200 : 500, "application/json", buf);
 }
 
 // Appelee depuis loop() quand la lecture I2S se termine naturellement
@@ -7387,6 +7742,8 @@ void setup() {
   ledBrightness = prefs.getInt("brightness", 50);
   ledScenario = prefs.getInt("led_scenario", 8);
   ledCustomActive = prefs.getBool("led_custom", false);
+  g_bruitPermis = prefs.getBool("bruit_ok", false);          // [BRUIT BLANC]
+  g_bruitVol    = constrain(prefs.getInt("bruit_vol", BRUIT_VOLUME_DEFAUT), 0, 30);
   boutonActif   = prefs.getBool("btn_actif", true);          // [BOUTON] capteur tactile
   demoActif     = prefs.getBool("demo_actif", false);        // [MOSQUEE]
   demoVolumeMax = constrain(prefs.getInt("demo_vmax", 15), 1, 30);
@@ -7397,6 +7754,15 @@ void setup() {
   ledCustomG = (uint8_t)prefs.getInt("led_cg", 200);
   ledCustomB = (uint8_t)prefs.getInt("led_cb", 0);
   prefs.end();
+#if BRUIT_BLANC_DEFAUT
+  // [BRUIT BLANC] Pose l'autorisation une fois pour toutes : cette box la gardera
+  // meme avec un firmware du parc compile sans ce reglage.
+  if (!g_bruitPermis) {
+    prefs.begin("adhancfg", false);
+    g_bruitPermis = prefs.putBool("bruit_ok", true) > 0;
+    prefs.end();
+  }
+#endif
 
   // Initialise audio I2S + microSD
   if (audio.begin()) {
@@ -7972,7 +8338,7 @@ static void bancCommande(String c) {
 
   if (verbe == "info") {
     snprintf(buf, sizeof(buf),
-             "{\"version\":\"3.0.62\",\"hardware\":\"v3\",\"device_id\":\"%s\"}",
+             "{\"version\":\"3.0.63\",\"hardware\":\"v3\",\"device_id\":\"%s\"}",
              deviceIdHex().c_str());
     bancRep(buf);
 
@@ -8281,6 +8647,7 @@ void loop() {
 
   // If you have a config button connected, you can re-enable checkConfigButton();
   checkConfigButton();
+  bruitTick();      // [BRUIT BLANC] reprise apres l'adhan
   ledFlushSave();   // [V2] sauvegarde differee de la couleur libre (anti-flash)
   directTick();     // [DIRECT] referme le Wi-Fi de la box quand plus personne ne s'en sert
 #if MESURE_TACTILE
@@ -8436,8 +8803,15 @@ void loop() {
       // addressable animations
       static uint32_t lastPhase = 0;
       uint32_t phase = (now / 20) % 1000;
+      if (g_razVert) {
+        // [RAZ] Rouge et vert en alternance (choix d'Adel) : le vert seul se lisait
+        // « c'est bon ». Intensite fixe, visible meme si le client a regle la lumiere
+        // tres bas. ledScenario n'est pas touche : la scene revient seule.
+        const bool rouge = (now / 400) % 2 == 0;
+        for (uint16_t i = 0; i < LED_NUM; i++) leds.setPixelColor(i, rouge ? 170 : 0, rouge ? 0 : 150, 0);
+        leds.show();
       // If a LED test is active, run a short moving rainbow/chase
-      if (ledTestUntil != 0 && millis() <= ledTestUntil) {
+      } else if (ledTestUntil != 0 && millis() <= ledTestUntil) {
         // moving rainbow across the strip using Adafruit_NeoPixel
         uint8_t offset = (now / 10) & 0xFF;
         leds.clear();
@@ -8976,7 +9350,9 @@ void loop() {
   // ArduinoOTA.handle() peut partir plusieurs secondes -> le decodeur se vide ->
   // l'audio se coupe (3 underruns = stop). La SD a largement le debit (117 ko/s
   // a 1 MHz) ; le vrai tueur, c'est ces blocages-la.
-  if (WiFi.status() == WL_CONNECTED && !audio.isRunning()) {
+  // [BRUIT BLANC] Sauf pour l'ocean, qui peut durer toute une nuit : rester
+  // joignable a distance vaut mieux qu'un souffle parfait.
+  if (WiFi.status() == WL_CONNECTED && (!audio.isRunning() || audio.estBruit())) {
     ArduinoOTA.handle();
     if (!mqtt.connected()) reconnectMQTT();
   }

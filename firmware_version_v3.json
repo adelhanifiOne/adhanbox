@@ -1,6 +1,6 @@
 {
-  "version": "3.0.62",
+  "version": "3.0.63",
   "hardware": "v3",
   "url": "https://raw.githubusercontent.com/adelhanifiOne/adhanbox/main/build_temp_v3/adhanbox_v3.ino.bin",
-  "changelog": "Les sourates écoutées par Internet s'enchaînent toutes seules, même téléphone verrouillé. En été, Fajr et Isha sont toujours joués, même dans le nord de la France."
+  "changelog": "Remise à zéro par le bouton, même sans Wi-Fi (box à bouton poussoir) : tenez-le 10 secondes, la lumière clignote en rouge et vert, puis rappuyez dans les 5 secondes pour tout effacer. Sans nouvel appui, rien ne change."
 }
