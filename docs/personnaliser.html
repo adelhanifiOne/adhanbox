@@ -5,7 +5,7 @@
   <script>document.documentElement.classList.add('js')</script>
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Personnaliser — AdhanBox</title>
-  <meta name="description" content="Composez votre AdhanBox en 3D : couleur du châssis, motif de la façade et sa teinte. Toutes les finitions sont mates.">
+  <meta name="description" content="Composez votre AdhanBox en 3D : couleur du châssis, motif de la façade et sa teinte. Pour le Ramadan, ajoutez une ou deux lanternes au prénom : 119 € ou 139 € avec la box.">
   <meta name="theme-color" content="#0C5B45">
   <link rel="canonical" href="https://adhanbox.fr/personnaliser.html">
   <meta name="robots" content="index, follow, max-image-preview:large">
@@ -13,7 +13,7 @@
   <meta property="og:site_name" content="AdhanBox">
   <meta property="og:url" content="https://adhanbox.fr/personnaliser.html">
   <meta property="og:title" content="Personnaliser votre AdhanBox">
-  <meta property="og:description" content="Composez votre AdhanBox en 3D : couleur du châssis, motif de la façade et sa teinte, puis commandez.">
+  <meta property="og:description" content="Composez votre AdhanBox en 3D, ajoutez une lanterne de Ramadan au prénom, puis commandez.">
   <meta property="og:locale" content="fr_FR">
   <meta property="og:image" content="https://adhanbox.fr/og-adhanbox.jpg">
   <meta name="twitter:card" content="summary_large_image">
@@ -27,19 +27,19 @@
        s'affichent d'abord avec la police de secours (display=swap). -->
   <noscript><link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,500;0,9..144,600;0,9..144,700;1,9..144,500;1,9..144,600&family=Inter:wght@400;500;600;700&family=Amiri:wght@400;700&display=swap" rel="stylesheet"></noscript>
   <link rel="preload" as="image" href="coloris/noir--or.jpg" fetchpriority="high">
-  <link rel="stylesheet" href="styles.css?v=2026120901">
+  <link rel="stylesheet" href="styles.css?v=2026122001">
 </head>
 <body data-page="personnaliser">
 <!-- Bandeau defilant (09/10/2026). Contenu identique sur toutes les pages commerciales :
      le modifier ici ET dans les autres pages (meme bloc). -->
-<div class="bandeau" role="region" aria-label="Nos engagements"><div class="bandeau-piste"><div class="bandeau-groupe"><span>Livraison offerte en point relais</span><span>Accès à vie, sans abonnement</span><span>Retour offert 14 jours</span><span>Paiement en 3× sans frais</span><span>Fait main en France, à la commande</span></div><div class="bandeau-groupe" aria-hidden="true"><span>Livraison offerte en point relais</span><span>Accès à vie, sans abonnement</span><span>Retour offert 14 jours</span><span>Paiement en 3× sans frais</span><span>Fait main en France, à la commande</span></div></div></div>
+<div class="bandeau" role="region" aria-label="Nos engagements"><div class="bandeau-piste"><div class="bandeau-groupe"><span>Ramadan 2027 : la lanterne au prénom à 20 € avec une AdhanBox</span><span>Livraison offerte en point relais</span><span>Accès à vie, sans abonnement</span><span>Retour offert 14 jours</span><span>Paiement en 3× sans frais</span><span>Fait main en France, à la commande</span></div><div class="bandeau-groupe" aria-hidden="true"><span>Ramadan 2027 : la lanterne au prénom à 20 € avec une AdhanBox</span><span>Livraison offerte en point relais</span><span>Accès à vie, sans abonnement</span><span>Retour offert 14 jours</span><span>Paiement en 3× sans frais</span><span>Fait main en France, à la commande</span></div></div></div>
   <main>
     <section id="configurateur" class="first-section">
     <div class="container">
       <div class="section-head">
         <div class="eyebrow">Personnalisez le vôtre</div>
         <h2>Composez <em>votre AdhanBox</em></h2>
-        <p>Chaque boîtier est imprimé en 3D à la commande. Choisissez la couleur du châssis, le motif et sa teinte, et même un prénom&nbsp;: toutes les finitions sont mates.</p>
+        <p>Chaque boîtier est imprimé en 3D à la commande. Choisissez la couleur du châssis, le motif et sa teinte, et même un prénom. Pour le Ramadan, ajoutez une <a href="lanterne.html">lanterne à son prénom</a>.</p>
       </div>
 
       <div class="configurator-panel">
@@ -60,6 +60,32 @@
                classique se commande. Le Nuage, la Lanterne et la Voute etoilee
                (boutons data-modele) sont dans le commit 9fe0140 ; sans bouton,
                configurator.js reste sur state.modele = 'classique'. -->
+          <!-- Offres (20/12/2026, Ramadan) : l'AdhanBox seule, ou avec une ou
+               deux lanternes au prenom (20 € piece avec une box, 24,90 € seule).
+               Prix de commande_backend/lib/offre.js, qui fait foi. Un lien
+               ?offre=box-lanterne ouvre la page sur l'offre voulue. -->
+          <div id="offre-group">
+            <span class="control-label">Votre offre <span class="option-prix">Ramadan</span></span>
+            <div class="offres" role="group" aria-label="Votre offre">
+              <button class="offre-btn active" type="button" data-offre="box" aria-pressed="true">
+                <span class="offre-nom">AdhanBox</span>
+                <span class="offre-prix">99&nbsp;€</span>
+                <span class="offre-detail">la box seule</span>
+              </button>
+              <button class="offre-btn" type="button" data-offre="box-lanterne" aria-pressed="false">
+                <span class="offre-nom">+ 1 lanterne</span>
+                <span class="offre-prix">119&nbsp;€</span>
+                <span class="offre-detail">à son prénom</span>
+              </button>
+              <button class="offre-btn" type="button" data-offre="box-2-lanternes" aria-pressed="false">
+                <span class="offre-nom">+ 2 lanternes</span>
+                <span class="offre-prix">139&nbsp;€</span>
+                <span class="offre-detail">à leurs prénoms</span>
+              </button>
+            </div>
+            <p class="control-note">Avec une AdhanBox, la lanterne de Ramadan au prénom est à 20&nbsp;€ au lieu de 24,90&nbsp;€, dans le même colis.</p>
+          </div>
+
           <div>
             <span class="control-label">Couleur du châssis</span>
             <div class="swatches" id="finish-swatches" role="group" aria-label="Couleur du châssis"></div>
@@ -106,6 +132,20 @@
             <p class="control-note" id="mcolor-note" hidden></p>
           </div>
 
+          <!-- Lanternes du lot : affiche par configurator.js quand l'offre en
+               compte ; les champs sont poses par lanterne.js. Noire seulement. -->
+          <div id="lanternes-group" hidden>
+            <span class="control-label" id="lanternes-titre">Votre lanterne de Ramadan</span>
+            <div class="lanterne-intro">
+              <a href="lanterne.html" class="lanterne-vignette" aria-label="Voir la lanterne de Ramadan au prénom">
+                <img src="lanterne/mini/1-allumee.jpg" width="240" height="300" alt="Lanterne de Ramadan au prénom, allumée" loading="lazy" decoding="async">
+              </a>
+              <p class="control-note">Noire, 19&nbsp;cm de haut, panneaux blancs au décor doré. Le prénom en arabe et en français sur la face avant, bougie LED fournie. <a href="lanterne.html">Voir la lanterne</a></p>
+            </div>
+            <div id="lanternes-champs"></div>
+            <p class="control-note" id="lanternes-note"></p>
+          </div>
+
           <div id="delivery-group">
             <span class="control-label">Livraison</span>
             <div class="pill-options" role="group" aria-label="Mode de livraison">
@@ -149,21 +189,6 @@
                  alt="AdhanBox, châssis Vert forêt, motif or" loading="lazy" decoding="async">
             <figcaption><span class="coloris-nom">Vert forêt</span><span class="coloris-motif">motif or</span></figcaption>
           </figure>
-          <figure data-finish="gris-texture">
-            <img src="coloris/mini/gris-texture--noir.jpg" width="360" height="480"
-                 alt="AdhanBox, châssis Gris texturé, motif noir" loading="lazy" decoding="async">
-            <figcaption><span class="coloris-nom">Gris texturé</span><span class="coloris-motif">motif noir</span></figcaption>
-          </figure>
-          <figure data-finish="marron">
-            <img src="coloris/mini/marron--blanc.jpg" width="360" height="480"
-                 alt="AdhanBox, châssis Marron, motif blanc" loading="lazy" decoding="async">
-            <figcaption><span class="coloris-nom">Marron</span><span class="coloris-motif">motif blanc</span></figcaption>
-          </figure>
-          <figure data-finish="cacahuete">
-            <img src="coloris/mini/cacahuete--blanc.jpg" width="360" height="480"
-                 alt="AdhanBox, châssis Marron cacahuète, motif blanc" loading="lazy" decoding="async">
-            <figcaption><span class="coloris-nom">Marron cacahuète</span><span class="coloris-motif">motif blanc</span></figcaption>
-          </figure>
           <figure data-finish="gris">
             <img src="coloris/mini/gris--blanc.jpg" width="360" height="480"
                  alt="AdhanBox, châssis Gris, motif blanc" loading="lazy" decoding="async">
@@ -178,11 +203,6 @@
             <img src="coloris/mini/marbre--noir.jpg" width="360" height="480"
                  alt="AdhanBox, châssis Marbre, motif noir" loading="lazy" decoding="async">
             <figcaption><span class="coloris-nom">Marbre</span><span class="coloris-motif">motif noir</span></figcaption>
-          </figure>
-          <figure data-finish="creme">
-            <img src="coloris/mini/creme--blanc.jpg" width="360" height="480"
-                 alt="AdhanBox, châssis Crème, motif blanc" loading="lazy" decoding="async">
-            <figcaption><span class="coloris-nom">Crème</span><span class="coloris-motif">motif blanc</span></figcaption>
           </figure>
           <figure data-finish="blanc">
             <img src="coloris/mini/blanc--noir.jpg" width="360" height="480"
@@ -225,10 +245,10 @@
       polices.rel = 'stylesheet';
       polices.href = 'https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,500;0,9..144,600;0,9..144,700;1,9..144,500;1,9..144,600&family=Inter:wght@400;500;600;700&family=Amiri:wght@400;700&display=swap';
       document.head.appendChild(polices);
-      ['configurator.js?v=2026120903', 'site.js?v=20261214'].forEach(function (src) {
+      ['lanterne.js?v=2026122001', 'configurator.js?v=2026122001', 'site.js?v=2026122001'].forEach(function (src) {
         var el = document.createElement('script');
         el.src = src;
-        el.async = false;   // garde l'ordre : configurateur, puis en-tete et pied de page
+        el.async = false;   // garde l'ordre : lanternes, configurateur, puis en-tete et pied de page
         document.body.appendChild(el);
       });
     }
@@ -241,6 +261,7 @@
   <ul style="list-style:none;display:flex;flex-wrap:wrap;gap:0 18px;margin:0;padding:0">
     <li><a href="./">Accueil</a></li>
     <li><a href="produit.html">Le produit</a></li>
+    <li><a href="lanterne.html">La lanterne de Ramadan au prénom</a></li>
     <li><a href="avis.html">Avis clients</a></li>
     <li><a href="faq.html">Questions fréquentes</a></li>
     <li><a href="horloge-adhan.html">Horloge adhan</a></li>

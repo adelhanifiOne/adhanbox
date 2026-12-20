@@ -25,7 +25,7 @@
           <div class="eyebrow">Commande confirmée</div>
           <h2>Merci, <em>et bienvenue</em> 🌙</h2>
           <p>
-            Votre commande AdhanBox est bien enregistrée. Un
+            Votre commande est bien enregistrée. Un
             <b>email de confirmation</b> avec le détail complet de votre commande
             (configuration choisie, montant, adresse de livraison) vient de vous
             être envoyé.
@@ -50,8 +50,8 @@
           <p style="margin:0 0 14px; font-weight:600; color:#0C5B45;">Ce qui se passe maintenant :</p>
           <ol style="margin:0; padding-left:20px; line-height:2;">
             <li><b>Confirmation</b> — vous venez de la recevoir par email.</li>
-            <li><b>Fabrication</b> — votre boîtier est imprimé et assemblé à la main, dans la configuration exacte que vous avez choisie.</li>
-            <li><b>Expédition</b> — prévue <b>sous 3 à 5 jours</b>, avec numéro de suivi. Vous serez informé à chaque étape.</li>
+            <li><b>Fabrication</b> — <span id="merci-fabrication">votre boîtier est imprimé et assemblé à la main, dans la configuration exacte que vous avez choisie.</span></li>
+            <li><b>Expédition</b> — prévue <b id="merci-delai">sous 3 à 5 jours</b>, avec numéro de suivi. Vous serez informé à chaque étape.</li>
           </ol>
         </div>
 
@@ -148,6 +148,15 @@
     fetch(BACKEND + '/api/relais?session_id=' + encodeURIComponent(sid))
       .then(function (x) { return x.json(); })
       .then(function (d) {
+        // Lanternes de Ramadan (20/12/2026) : le serveur dit ce que contient la
+        // commande et le delai annonce. Sans ces champs, le texte de la box reste.
+        if (d && d.lanternes > 0) {
+          var pl = d.lanternes > 1;
+          document.getElementById('merci-fabrication').textContent = d.offre === 'lanterne'
+            ? (pl ? 'vos lanternes sont imprimées et assemblées à la main, chacune à son prénom.' : 'votre lanterne est imprimée et assemblée à la main, à votre prénom.')
+            : 'votre boîtier est imprimé et assemblé à la main, dans la configuration exacte que vous avez choisie, ' + (pl ? 'et vos lanternes à leurs prénoms.' : 'et votre lanterne à son prénom.');
+        }
+        if (d && d.delai) document.getElementById('merci-delai').textContent = d.delai;
         if (!d || d.livraison !== 'relais') return;   // domicile, ou commande inconnue : rien a afficher
         adresse = d.adresse || {};
         bloc.hidden = false;

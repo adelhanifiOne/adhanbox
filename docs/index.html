@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>AdhanBox — L'adhan chez vous, comme à la mosquée · Commander</title>
-  <meta name="description" content="AdhanBox, l'objet du foyer musulman : l'adhan réglé à la minute sur votre mosquée, le Coran et les azkar, une lumière d'ambiance — pilotés depuis votre téléphone. Fait main en France. Commandez — paiement en 3x sans frais, livraison offerte.">
+  <meta name="description" content="AdhanBox, l'objet du foyer musulman : l'adhan réglé à la minute sur votre mosquée, le Coran et les azkar, une lumière d'ambiance — pilotés depuis votre téléphone. Fait main en France. Pour le Ramadan, la lanterne au prénom à 20 € avec la box. Paiement en 3x sans frais, livraison offerte.">
   <meta name="theme-color" content="#0C5B45">
   <link rel="canonical" href="https://adhanbox.fr/">
   <meta name="robots" content="index, follow, max-image-preview:large">
@@ -204,9 +204,14 @@
       .hero-buy .hero-rating { order:-1; }   /* la note juste sous le titre, le bouton clot l'ecran */
       .hero .sub { order:3; margin-bottom:0; }
       .reassure { order:4; }
-      .hero h1 { font-size:2.05rem; margin-bottom:0; }
+      /* Ramadan (20/12/2026) : le titre prend une ligne de plus (« Ce Ramadan, »).
+         Elle est reprise sur la taille du titre et la hauteur de la photo, pour
+         que le premier ecran finisse toujours sur le bouton. Avant : 2.05rem et 1/0.82. */
+      .hero h1 { font-size:1.85rem; margin-bottom:0; }
       .arabic-line { display:none; }        /* gagne une ligne : le premier ecran doit finir sur le bouton */
-      .hero-photo { aspect-ratio:1/0.82; max-height:none; }
+      .hero-photo { aspect-ratio:1/0.745; max-height:none; }
+      .hero-lanterne { width:21%; top:10px; right:10px; border-radius:13px; }
+      .hero-lanterne span { font-size:.56rem; padding:14px 3px 5px; }
       .hero-visual .carrousel-points { margin-top:10px; }
     }
     .reassure { display:flex; flex-wrap:wrap; gap:.5rem 1.4rem; font-size:.83rem; color:var(--muted); margin-top:.4rem; }
@@ -233,6 +238,91 @@
       font-size:.78rem; color:var(--muted); padding:.45rem .95rem;
     }
     .arabic-line { font-family:var(--font-arabic); color:var(--gold-deep); font-size:1.15rem; margin-bottom:.6rem; }
+
+    /* ── Ramadan 2027 (20/12/2026) : la lanterne au prenom ──
+       Le haut de page porte l'offre : medaillon de la lanterne sur le visuel,
+       ligne d'offre sous le bouton, puis la section des trois offres. Prix de
+       commande_backend/lib/offre.js, qui fait foi. Pour revenir a l'accueil
+       d'avant : retirer .hero-lanterne, .hero-ramadan et la section #ramadan. */
+    .hero-lanterne {
+      position:absolute; top:14px; right:14px; z-index:3; width:27%; max-width:132px;
+      display:block; border-radius:16px; overflow:hidden; text-decoration:none;
+      border:2px solid rgba(255,255,255,.92); box-shadow:0 10px 26px rgba(6,22,17,.35);
+      transition:transform .2s;
+    }
+    .hero-lanterne:hover { transform:translateY(-2px) scale(1.02); }
+    .hero-lanterne img { display:block; width:100%; height:auto; aspect-ratio:4/5; object-fit:cover; }
+    .hero-lanterne span {
+      position:absolute; left:0; right:0; bottom:0; padding:18px 6px 7px; text-align:center;
+      background:linear-gradient(to top, rgba(6,22,17,.9), rgba(6,22,17,0));
+      color:#F7EEDC; font-size:.66rem; font-weight:700; line-height:1.25; letter-spacing:.01em;
+    }
+    .hero-ramadan {
+      display:inline-flex; align-items:center; gap:.55rem; width:fit-content; max-width:100%;
+      background:var(--gold-soft); border:1px solid #EAD9B5; border-radius:14px;
+      padding:.55rem .9rem; font-size:.88rem; color:var(--ink); text-decoration:none; line-height:1.35;
+    }
+    .hero-ramadan:hover { border-color:var(--gold); }
+    .hero-ramadan svg { width:18px; height:18px; color:var(--gold-deep); flex-shrink:0; }
+    .hero-ramadan b { color:var(--gold-deep); white-space:nowrap; }
+
+    .ramadan {
+      position:relative; overflow:hidden; padding:70px 0 64px; color:var(--gold-soft); scroll-margin-top:56px;
+      background:
+        radial-gradient(circle at 12% 18%, rgba(233,196,106,.16) 0 2px, transparent 3px),
+        radial-gradient(circle at 86% 12%, rgba(233,196,106,.2) 0 1.5px, transparent 2.5px),
+        radial-gradient(circle at 72% 78%, rgba(233,196,106,.14) 0 2px, transparent 3px),
+        radial-gradient(circle at 28% 86%, rgba(233,196,106,.16) 0 1.5px, transparent 2.5px),
+        radial-gradient(circle at 50% 6%, rgba(233,196,106,.18) 0 1.5px, transparent 2.5px),
+        linear-gradient(165deg, #06281f 0%, #08402F 55%, #0a3a2c 100%);
+    }
+    .ramadan .eyebrow { color:#E9C46A; }
+    .ramadan .eyebrow::before, .ramadan .eyebrow::after { background:#E9C46A; }
+    .ramadan h2 {
+      font-family:var(--font-display); font-weight:600; letter-spacing:-.01em; color:#fff;
+      font-size:clamp(1.7rem,3.6vw,2.5rem); line-height:1.15; margin-bottom:.7rem; text-wrap:balance;
+    }
+    .ramadan h2 em { font-style:italic; color:#E9C46A; }
+    .ramadan .lead { color:rgba(247,238,220,.82); font-size:1.05rem; max-width:40rem; margin:0 auto 2.2rem; }
+    .ramadan-lune { position:absolute; top:26px; right:5%; width:74px; height:74px; color:#E9C46A; opacity:.5; }
+    @media (max-width:760px){ .ramadan-lune { width:46px; height:46px; top:16px; right:14px; opacity:.4; } .ramadan { padding:52px 0 48px; } }
+    .ram-offres { display:grid; grid-template-columns:repeat(3,1fr); gap:20px; align-items:stretch; }
+    @media (max-width:860px){ .ram-offres { grid-template-columns:1fr; max-width:440px; margin:0 auto; } }
+    .ram-offre {
+      position:relative; display:flex; flex-direction:column; text-decoration:none;
+      background:var(--paper); color:var(--ink); border-radius:calc(var(--radius) + 2px);
+      padding:20px 20px 22px; border:2px solid transparent; box-shadow:0 18px 40px rgba(0,0,0,.22);
+      transition:transform .2s, border-color .2s;
+    }
+    .ram-offre:hover { transform:translateY(-3px); border-color:#E9C46A; }
+    .ram-offre.vedette { border-color:#E9C46A; }
+    .ram-badge {
+      position:absolute; top:-13px; left:20px; background:var(--gold); color:#fff;
+      font-size:.7rem; font-weight:700; letter-spacing:.08em; text-transform:uppercase;
+      padding:.35rem .85rem; border-radius:999px;
+    }
+    /* Une, deux ou trois vignettes : elles retrecissent ensemble pour tenir dans la carte. */
+    .ram-visuel { display:flex; align-items:center; justify-content:center; gap:8px; height:150px; margin-bottom:14px; }
+    .ram-visuel img { flex:0 1 120px; min-width:0; width:120px; height:auto; max-height:100%; aspect-ratio:4/5; object-fit:cover; border-radius:12px; border:1px solid var(--line); }
+    .ram-visuel .plus { flex:none; font-family:var(--font-display); font-size:1.5rem; font-weight:600; color:var(--gold-deep); }
+    .ram-offre h3 { font-size:1.08rem; margin-bottom:.15rem; }
+    .ram-prix { font-family:var(--font-display); font-size:2.1rem; font-weight:700; color:var(--emerald); line-height:1.1; }
+    .ram-detail { font-size:.9rem; color:var(--muted); margin:.35rem 0 1rem; flex:1; }
+    .ram-offre .btn { align-self:flex-start; padding:.7rem 1.3rem; font-size:.92rem; }
+    @media (max-width:860px){ .ram-offre { padding:18px; }
+      .ram-visuel { height:112px; justify-content:flex-start; margin-bottom:10px; gap:6px; }
+      .ram-visuel img { flex-basis:90px; width:90px; }
+      .ram-detail { margin:.2rem 0 .7rem; }
+      .ram-prix { font-size:1.7rem; } }
+    .ram-notes { margin-top:26px; text-align:center; font-size:.92rem; color:rgba(247,238,220,.82); }
+    .ram-notes a { color:#E9C46A; font-weight:600; }
+    .ram-notes p + p { margin-top:.4rem; }
+    .price-ramadan {
+      display:block; margin:-.4rem 0 1.2rem; padding:.7rem .9rem; border-radius:12px; text-decoration:none;
+      background:var(--gold-soft); border:1px solid #EAD9B5; color:var(--ink); font-size:.9rem; line-height:1.45;
+    }
+    .price-ramadan b { color:var(--gold-deep); }
+    .price-ramadan:hover { border-color:var(--gold); }
 
     /* ── Trust strip ── */
     .trust { background:var(--emerald); color:var(--gold-soft); padding:14px 0; }
@@ -561,7 +651,7 @@
 <body>
 <!-- Bandeau defilant (09/10/2026). Contenu identique sur toutes les pages commerciales :
      le modifier ici ET dans les autres pages (meme bloc). -->
-<div class="bandeau" role="region" aria-label="Nos engagements"><div class="bandeau-piste"><div class="bandeau-groupe"><span>Livraison offerte en point relais</span><span>Accès à vie, sans abonnement</span><span>Retour offert 14 jours</span><span>Paiement en 3× sans frais</span><span>Fait main en France, à la commande</span></div><div class="bandeau-groupe" aria-hidden="true"><span>Livraison offerte en point relais</span><span>Accès à vie, sans abonnement</span><span>Retour offert 14 jours</span><span>Paiement en 3× sans frais</span><span>Fait main en France, à la commande</span></div></div></div>
+<div class="bandeau" role="region" aria-label="Nos engagements"><div class="bandeau-piste"><div class="bandeau-groupe"><span>Ramadan 2027 : la lanterne au prénom à 20 € avec une AdhanBox</span><span>Livraison offerte en point relais</span><span>Accès à vie, sans abonnement</span><span>Retour offert 14 jours</span><span>Paiement en 3× sans frais</span><span>Fait main en France, à la commande</span></div><div class="bandeau-groupe" aria-hidden="true"><span>Ramadan 2027 : la lanterne au prénom à 20 € avec une AdhanBox</span><span>Livraison offerte en point relais</span><span>Accès à vie, sans abonnement</span><span>Retour offert 14 jours</span><span>Paiement en 3× sans frais</span><span>Fait main en France, à la commande</span></div></div></div>
 
 <header class="site">
   <div class="container nav">
@@ -569,6 +659,7 @@
     <ul class="nav-links">
       <li><a href="#experience">L'expérience</a></li>
       <li><a href="personnaliser.html">Personnaliser</a></li>
+      <li><a href="lanterne.html">Lanterne de Ramadan</a></li>
       <li><a href="avis.html">Avis</a></li>
       <li><a href="#faq">Questions</a></li>
       <li><a href="contact.html">Contact</a></li>
@@ -581,6 +672,7 @@
 </header>
 <nav class="menu-mobile" id="menu-mobile" aria-label="Menu">
   <a href="personnaliser.html">Personnaliser</a>
+  <a href="lanterne.html">Lanterne de Ramadan</a>
   <a href="produit.html">Le produit</a>
   <a href="avis.html">Avis</a>
   <a href="faq.html">Questions</a>
@@ -596,14 +688,14 @@
   <div class="container hero-grid">
     <div class="hero-copy">
       <div class="hero-head">
-        <p class="arabic-line">حَيَّ عَلَى الصَّلَاةِ</p>
-        <h1>L'adhan chez vous, <em>comme à la mosquée</em></h1>
+        <p class="arabic-line">رَمَضَان كَرِيم</p>
+        <h1>Ce Ramadan, l'adhan chez vous, <em>comme à la mosquée</em></h1>
       </div>
       <p class="sub">
         À chaque prière, la lumière s'éveille doucement à travers les arches
         et l'adhan s'élève à l'heure de <strong>votre mosquée</strong>. Entre deux prières,
-        le Coran et les azkar, d'un geste depuis votre téléphone. Un objet du foyer,
-        façonné à la main en France.
+        le Coran et les azkar, d'un geste depuis votre téléphone. Et pour les soirées
+        du mois béni, une <strong>lanterne à son prénom</strong>. Façonnés à la main en France.
       </p>
       <div class="hero-buy">
         <p class="hero-offer"><span class="now">99&nbsp;€</span><span class="free">livraison offerte en point relais</span></p>
@@ -614,6 +706,7 @@
         <!-- Note et nombre d'avis : valeurs statiques, mises a jour par le
              script des temoignages quand le backend repond. -->
         <a href="avis.html" class="hero-rating"><span class="stars" aria-hidden="true">★★★★★</span><b id="note-moyenne">5/5</b><span id="nb-avis">10 avis</span></a>
+        <a href="#ramadan" class="hero-ramadan"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M20.4 14.6A8.5 8.5 0 0 1 9.4 3.6a.6.6 0 0 0-.8-.7A9.5 9.5 0 1 0 21.1 15.4a.6.6 0 0 0-.7-.8z"/></svg><span>Offre Ramadan&nbsp;: avec une lanterne au prénom <b>119&nbsp;€</b>, avec deux <b>139&nbsp;€</b></span></a>
       </div>
       <div class="reassure">
         <span style="color:var(--emerald); font-weight:600;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M20 6L9 17l-5-5"/></svg>Accès à vie, sans abonnement : app, Coran et mises à jour inclus</span>
@@ -634,6 +727,12 @@
             <video src="photos/01-le-boitier-allume.mp4" autoplay muted loop playsinline poster="photos/01-le-boitier-allume-poster.jpg"
                    width="548" height="630" aria-label="Le boîtier AdhanBox allumé, la lumière passe par les arches."></video>
             <figcaption><span class="sur">À chaque prière</span>La lumière s’éveille, l’adhan s’élève</figcaption>
+          </figure>
+          <figure>
+            <img src="photos/015-la-lanterne-au-prenom.jpg" width="548" height="630"
+                 alt="Lanterne de Ramadan au prénom, allumée : le prénom en arabe et en français ressort en contre-jour."
+                 loading="lazy" decoding="async">
+            <figcaption><span class="sur">Nouveau pour le Ramadan</span>La lanterne à son prénom</figcaption>
           </figure>
           <figure>
             <img src="photos/02-vitrine.jpg" width="548" height="630"
@@ -678,6 +777,11 @@
         <button class="carrousel-fleche carrousel-suiv" type="button" aria-label="Photo suivante">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6"/></svg>
         </button>
+        <!-- Ramadan : la lanterne au prenom, posee sur le visuel de la box -->
+        <a class="hero-lanterne" href="#ramadan" aria-label="Offre Ramadan : la lanterne au prénom, avec votre AdhanBox">
+          <img src="lanterne/mini/1-allumee.jpg" width="240" height="300" alt="" decoding="async">
+          <span>+ la lanterne<br>à son prénom</span>
+        </a>
       </div>
       <div class="carrousel-points" aria-label="Choisir une photo"></div>
     </div>
@@ -693,6 +797,55 @@
     <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>Fait main · pièces certifiées</span>
   </div>
 </div>
+
+<!-- ── RAMADAN 2027 : les trois offres (20/12/2026) ──
+     AdhanBox seule 99 €, avec une lanterne au prenom 119 €, avec deux 139 € :
+     la lanterne passe de 24,90 € a 20 € avec une box. Les liens ouvrent
+     personnaliser.html sur l'offre (?offre=…). -->
+<section class="ramadan" id="ramadan">
+  <svg class="ramadan-lune" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M20.4 14.6A8.5 8.5 0 0 1 9.4 3.6a.6.6 0 0 0-.8-.7A9.5 9.5 0 1 0 21.1 15.4a.6.6 0 0 0-.7-.8z"/><path d="M17.5 3.2l.7 1.6 1.7.2-1.3 1.2.4 1.7-1.5-.9-1.5.9.4-1.7-1.3-1.2 1.7-.2z"/></svg>
+  <div class="container">
+    <div class="center">
+      <p class="eyebrow">Ramadan 2027</p>
+      <h2>L'adhan à la maison, <em>une lanterne à son prénom</em></h2>
+      <p class="lead">Pour le mois béni, ajoutez à votre AdhanBox une lanterne au prénom de votre enfant ou au nom de votre famille, en arabe et en français. Tout part dans le même colis.</p>
+    </div>
+    <div class="ram-offres">
+      <a class="ram-offre" href="personnaliser.html">
+        <div class="ram-visuel"><img src="coloris/mini/noir--or.jpg" width="360" height="480" alt="AdhanBox" loading="lazy" decoding="async"></div>
+        <div class="ram-texte">
+          <h3>AdhanBox</h3>
+          <p class="ram-prix">99&nbsp;€</p>
+          <p class="ram-detail">L'adhan, le Coran et la lumière, à vos couleurs.</p>
+          <span class="btn btn-outline">Personnaliser</span>
+        </div>
+      </a>
+      <a class="ram-offre vedette" href="personnaliser.html?offre=box-lanterne">
+        <span class="ram-badge">Offre Ramadan</span>
+        <div class="ram-visuel"><img src="coloris/mini/noir--or.jpg" width="360" height="480" alt="AdhanBox" loading="lazy" decoding="async"><span class="plus" aria-hidden="true">+</span><img src="lanterne/mini/1-allumee.jpg" width="240" height="300" alt="une lanterne de Ramadan au prénom" loading="lazy" decoding="async"></div>
+        <div class="ram-texte">
+          <h3>AdhanBox + 1 lanterne</h3>
+          <p class="ram-prix">119&nbsp;€</p>
+          <p class="ram-detail">La lanterne à 20&nbsp;€ au lieu de 24,90&nbsp;€.</p>
+          <span class="btn btn-gold">Choisir cette offre</span>
+        </div>
+      </a>
+      <a class="ram-offre" href="personnaliser.html?offre=box-2-lanternes">
+        <div class="ram-visuel"><img src="coloris/mini/noir--or.jpg" width="360" height="480" alt="AdhanBox" loading="lazy" decoding="async"><span class="plus" aria-hidden="true">+</span><img src="lanterne/mini/1-allumee.jpg" width="240" height="300" alt="deux lanternes de Ramadan au prénom" loading="lazy" decoding="async"><img src="lanterne/mini/4-de-jour.jpg" width="240" height="300" alt="" loading="lazy" decoding="async"></div>
+        <div class="ram-texte">
+          <h3>AdhanBox + 2 lanternes</h3>
+          <p class="ram-prix">139&nbsp;€</p>
+          <p class="ram-detail">Deux lanternes, deux prénoms&nbsp;: une pour chaque enfant.</p>
+          <span class="btn btn-outline">Choisir cette offre</span>
+        </div>
+      </a>
+    </div>
+    <div class="ram-notes">
+      <p>La lanterne seule&nbsp;: 24,90&nbsp;€, bougie LED fournie. <a href="lanterne.html">Voir la lanterne</a></p>
+      <p data-fin-offre="2027-01-25">Pour tout recevoir avant le Ramadan, prévu autour du 8 février 2027, commandez avant le 25 janvier.</p>
+    </div>
+  </div>
+</section>
 
 <!-- ── DEUX MOTS DE CLIENTS (preuve sociale avant tout le reste) ──
      Citations extraites mot pour mot des avis publies sur avis.html. -->
@@ -795,7 +948,7 @@
     <div class="config-teaser">
       <div>
         <h2>Composez <em style="color:var(--gold-soft);">la vôtre</em></h2>
-        <p>10 couleurs de châssis, motifs de façade, teintes du relief — visualisez votre AdhanBox en 3D avant de commander.</p>
+        <p>Six couleurs de châssis, motifs de façade, teintes du relief&nbsp;: visualisez votre AdhanBox en 3D avant de commander.</p>
       </div>
       <a href="personnaliser.html" class="btn btn-gold btn-big">Ouvrir le configurateur 3D</a>
     </div>
@@ -863,6 +1016,7 @@
         <p style="color:var(--muted); font-size:.9rem;">AdhanBox — fait main en France</p>
         <div class="price-line"><span class="p">99&nbsp;€</span><span class="per">point relais offert</span></div>
         <p class="kl">ou <b>3 × 33&nbsp;€ sans frais</b> avec Klarna</p>
+        <a class="price-ramadan" href="personnaliser.html?offre=box-lanterne">Offre Ramadan&nbsp;: avec une lanterne au prénom <b>119&nbsp;€</b>, avec deux <b>139&nbsp;€</b>.</a>
         <ul class="includes">
           <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M20 6L9 17l-5-5"/></svg>Boîtier personnalisé (couleur &amp; motif au choix)</li>
           <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M20 6L9 17l-5-5"/></svg>Carte signée à la main incluse</li>
@@ -925,6 +1079,10 @@
         <div class="faq-a"><p>Les commandes sont assemblées à la main dans l'ordre d'arrivée. La date d'expédition estimée est affichée au moment de la commande, et nous vous tenons informé à chaque étape : confirmation, assemblage, tests, envoi avec numéro de suivi. Si nous ne pouvions pas tenir la date annoncée, vous êtes intégralement remboursé sur simple demande.</p></div>
       </div>
       <div class="faq-item">
+        <button class="faq-q" aria-expanded="false">La lanterne de Ramadan au prénom, c'est quoi ?</button>
+        <div class="faq-a"><p>Une lanterne noire de 19&nbsp;cm, imprimée et assemblée à la main, avec le prénom de votre enfant ou le nom de votre famille en arabe et en français. Une bougie LED est fournie (jamais de vraie bougie). Elle coûte 24,90&nbsp;€ seule, et 20&nbsp;€ avec une AdhanBox&nbsp;: 119&nbsp;€ la box et une lanterne, 139&nbsp;€ avec deux. Fabriquée à votre prénom, elle n'est ni reprise ni échangée, sauf défaut. <a href="lanterne.html" style="color:var(--emerald);">Voir la lanterne</a>.</p></div>
+      </div>
+      <div class="faq-item">
         <button class="faq-q" aria-expanded="false">Puis-je choisir les voix des adhans ? Ajouter les miennes ?</button>
         <div class="faq-a"><p>La box propose 27 voix de muezzin (31 adhans, dont 8 pour le Fajr : Afasy, Qatami, La Mecque, Al-Aqsa et d'autres), la duaa après l'adhan, les azkar du matin et du soir, et les 114 sourates par plus de 170 récitateurs en ligne (sourates Al-Kahf et Al-Mulk sur la carte mémoire, même sans Internet). Vous choisissez l'adhan de chaque prière depuis l'app, et le catalogue s'enrichit par mises à jour.</p></div>
       </div>
@@ -972,6 +1130,7 @@
           <li><a href="#precommande">Commander</a></li>
           <li><a href="personnaliser.html">Personnaliser</a></li>
           <li><a href="produit.html">Le produit en détail</a></li>
+          <li><a href="lanterne.html">Lanterne de Ramadan au prénom</a></li>
           <li><a href="cadeau.html">Offrir en cadeau</a></li>
           <li><a href="avis.html">Avis clients</a></li>
         </ul>

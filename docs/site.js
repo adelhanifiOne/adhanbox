@@ -11,6 +11,7 @@
   // Bouton « Commander » dans l'en-tete de toutes les pages, SAUF la page
   // Personnaliser (retire le 14/12/2026, demande d'Adel) : il y faisait doublon
   // avec la barre du bas et affichait 99 € quand une option porte le total plus haut.
+  // Pas non plus sur la page de la lanterne (24,90 €), qui a son propre bouton.
   var CTA_HREF = 'personnaliser.html';
   // Prix affiche : 99 € depuis le 2 novembre 2026, le meme que
   // commande_backend/api/checkout.js, qui fait foi.
@@ -19,7 +20,7 @@
     '<header id="header">' +
       '<div class="container nav-bar">' +
         '<a href="index.html" class="logo" aria-label="AdhanBox — Accueil">' + LOGO_SVG + 'Adhan<span>Box</span></a>' +
-        (page === 'personnaliser' ? '' : '<a href="' + CTA_HREF + '" class="btn btn-gold nav-cta">Commander<span class="nav-cta-prix"> · ' + PRIX + ' €</span></a>') +
+        (page === 'personnaliser' || page === 'lanterne' ? '' : '<a href="' + CTA_HREF + '" class="btn btn-gold nav-cta">Commander<span class="nav-cta-prix"> · ' + PRIX + ' €</span></a>') +
       '</div>' +
     '</header>' +
     '<button class="burger" id="burger" aria-label="Ouvrir le menu" aria-expanded="false" aria-controls="menu-overlay">' +
@@ -29,6 +30,7 @@
       '<nav class="menu-nav" aria-label="Navigation principale">' +
         '<a href="index.html" data-nav="accueil">Accueil</a>' +
         '<a href="personnaliser.html" data-nav="personnaliser">Personnaliser</a>' +
+        '<a href="lanterne.html" data-nav="lanterne">Lanterne de Ramadan</a>' +
         '<a href="produit.html" data-nav="produit">Le produit</a>' +
         '<a href="avis.html" data-nav="avis">Avis</a>' +
         '<a href="faq.html" data-nav="faq">FAQ</a>' +
@@ -49,6 +51,7 @@
             '<ul>' +
               '<li><a href="personnaliser.html">Personnaliser</a></li>' +
               '<li><a href="produit.html">Le produit</a></li>' +
+              '<li><a href="lanterne.html">Lanterne de Ramadan au prénom</a></li>' +
               '<li><a href="cadeau.html">Offrir en cadeau</a></li>' +
               '<li><a href="avis.html">Avis</a></li>' +
               '<li><a href="faq.html">FAQ</a></li>' +

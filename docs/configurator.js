@@ -9,17 +9,17 @@
     // proposait des teintes qu'Adel n'a pas en bobine pour l'une ou pour
     // l'autre. Toute modification ici doit etre reportee dans
     // commande_backend/api/checkout.js, qui refuse ce qu'il ne connait pas.
+    // Chassis : six couleurs depuis le 20/12/2026 (choix d'Adel pour le
+    // Ramadan). Marron, Marron cacahuete, Creme et Gris texture ne sont plus
+    // proposes ; le serveur les accepte encore (pages en cache, liens de
+    // reprise d'une commande). Les couleurs du motif, elles, restent toutes.
     const FINISHES = {
-      'beige':        { label: 'Beige',            hex: '#D4B996', color: 0xD4B996, roughness: 0.85, metalness: 0.0 },
       'noir':         { label: 'Noir',             hex: '#2A2A2A', color: 0x2A2A2A, roughness: 0.85, metalness: 0.0 },
       'blanc':        { label: 'Blanc',            hex: '#F2F0EB', color: 0xF2F0EB, roughness: 0.85, metalness: 0.0 },
-      'marbre':       { label: 'Marbre',           hex: '#E4E2DC', color: 0xE4E2DC, roughness: 0.80, metalness: 0.0 },
-      'marron':       { label: 'Marron',           hex: '#927968', color: 0x927968, roughness: 0.85, metalness: 0.0 },
-      'creme':        { label: 'Crème',            hex: '#F9DFB9', color: 0xF9DFB9, roughness: 0.85, metalness: 0.0 },
       'gris':         { label: 'Gris',             hex: '#97999B', color: 0x97999B, roughness: 0.85, metalness: 0.0 },
-      'cacahuete':    { label: 'Marron cacahuète', hex: '#A9754F', color: 0xA9754F, roughness: 0.85, metalness: 0.0 },
-      'vert-foret':   { label: 'Vert forêt',       hex: '#43523B', color: 0x43523B, roughness: 0.85, metalness: 0.0 },
-      'gris-texture': { label: 'Gris texturé',     hex: '#75787B', color: 0x75787B, roughness: 0.95, metalness: 0.0 }
+      'marbre':       { label: 'Marbre',           hex: '#E4E2DC', color: 0xE4E2DC, roughness: 0.80, metalness: 0.0 },
+      'beige':        { label: 'Beige',            hex: '#D4B996', color: 0xD4B996, roughness: 0.85, metalness: 0.0 },
+      'vert-foret':   { label: 'Vert forêt',       hex: '#43523B', color: 0x43523B, roughness: 0.85, metalness: 0.0 }
     };
     const MANDALA_COLORS = {
       'noir':       { label: 'Noir',       hex: '#2A2A2A', color: 0x2A2A2A, roughness: 0.85, metalness: 0.0 },
@@ -63,29 +63,30 @@
       lanterne: { nom: 'Lanterne', bientot: true, note: 'La Lanterne arrive bientôt\u00a0: toit doré ajouré, arcades et médaillon sur la façade. Suivez @adhanbox pour être prévenu.' },
       voute: { nom: 'Voûte étoilée', bientot: true, note: 'La Voûte étoilée arrive bientôt\u00a0: un dôme percé d\u2019étoiles et d\u2019un croissant. Suivez @adhanbox pour être prévenu.' }
     };
-    // Options payantes : couleur sur mesure (roue chromatique) du chassis, du
-    // motif ou decor, et prenom sur le bouton. +5 € chacune, comme le serveur.
+    // Option payante : la plaque au prenom, +5 €, comme le serveur. La couleur
+    // sur mesure (roue chromatique, +5 €) a ete retiree le 20/12/2026 : le
+    // serveur l'accepte encore, cette page ne la propose plus.
     const SUPPLEMENT_EUR = 5;
-    const HEX_OK = /^#[0-9a-f]{6}$/i;
+    // Offres (20/12/2026) : l'AdhanBox seule, ou avec une ou deux lanternes de
+    // Ramadan au prenom (20 € piece avec une box au lieu de 24,90 € seule).
+    // Cles et prix de commande_backend/lib/offre.js, qui fait foi. Les champs
+    // des prenoms et leurs regles sont dans lanterne.js (window.Lanternes).
+    const OFFRES = { 'box': 0, 'box-lanterne': 1, 'box-2-lanternes': 2 };   // nombre de lanternes
+    const LANTERNE_LOT_EUR = (window.Lanternes && window.Lanternes.PRIX_LOT) || 20;
     // Meme regle que le serveur : lettres latines (accents compris) ou arabes,
     // espace, trait d'union, apostrophe ; 12 caracteres au plus.
     const PRENOM_OK = /^[A-Za-zÀ-ÖØ-öø-ÿŒœ\u0600-\u06FF\u0750-\u077F\uFB50-\uFDFF\uFE70-\uFEFF' -]+$/u;
     const state = {
+      offre: 'box',
       modele: 'classique',
-      finish: 'noir', finishHex: '',
+      finish: 'noir',
       mandala: MOTIF_PHOTO,
-      mandalaColor: 'or', mandalaHex: '',
+      mandalaColor: 'or',
       prenom: ''
     };
-    // Teinte affichee : celle de la palette, ou la couleur sur mesure choisie.
-    function teinte(palette, key, hex) {
-      if (key === 'sur-mesure' && HEX_OK.test(hex || '')) {
-        return { label: 'Sur mesure ' + hex.toUpperCase(), hex: hex, color: parseInt(hex.slice(1), 16), roughness: 0.85, metalness: 0.0 };
-      }
-      return palette[key];
-    }
-    const teinteChassis = () => teinte(FINISHES, state.finish, state.finishHex);
-    const teinteMotif = () => teinte(MANDALA_COLORS, state.mandalaColor, state.mandalaHex);
+    const nbLanternes = () => OFFRES[state.offre] || 0;
+    const teinteChassis = () => FINISHES[state.finish];
+    const teinteMotif = () => MANDALA_COLORS[state.mandalaColor];
     const estNuage = () => state.modele === 'nuage';
     const motifVisible = () => estNuage() || state.mandala !== 0;
     const estPlaque = () => !estNuage() && !!PLAQUES[state.mandala];
@@ -643,38 +644,6 @@
       return buttons;
     }
 
-    // Pastille « roue chromatique » : ouvre le selecteur de couleur natif
-    // (ordinateur, iPhone, Android). +5 € : le serveur l'ajoute en ligne a
-    // part. Rangee dans le meme groupe que les pastilles, pour qu'un clic sur
-    // une teinte de la palette la deselectionne.
-    function ajouterRoue(containerId, buttons, depart, nom, onPick) {
-      const roue = document.createElement('label');
-      roue.className = 'swatch swatch-roue';
-      roue.title = nom + ' sur mesure (+5 €)';
-      roue.dataset.key = 'sur-mesure';
-      const input = document.createElement('input');
-      input.type = 'color';
-      input.value = depart;
-      input.setAttribute('aria-label', nom + ' sur mesure, au choix sur une roue chromatique, 5 euros de plus');
-      roue.appendChild(input);
-      const choisir = () => {
-        roue.dataset.choisie = '1';
-        roue.style.setProperty('--teinte', input.value);
-        selectIn(buttons, roue);
-        onPick(input.value.toLowerCase());
-        updateQuoteLink();
-      };
-      input.addEventListener('input', choisir);
-      input.addEventListener('change', choisir);
-      // Deja choisie une fois : un clic la reprend, meme si l'on referme le
-      // selecteur sans changer de teinte (aucun evenement dans ce cas).
-      input.addEventListener('click', () => { if (roue.dataset.choisie) choisir(); });
-      document.getElementById(containerId).appendChild(roue);
-      buttons.push(roue);
-      return roue;
-    }
-
-    const NOTE_SUR_MESURE = ' — +5\u00a0€. Imprimée avec le filament le plus proche de cette teinte (quelques jours de plus si la bobine est à commander).';
     const finishBtns = buildSwatches('finish-swatches', state.finish, (key) => {
       state.finish = key;
       document.getElementById('finish-note').textContent = FINISHES[key].label + ' — finition mate.';
@@ -686,34 +655,46 @@
       }
     }, FINISHES);
 
-    ajouterRoue('finish-swatches', finishBtns, '#8aaac8', 'Couleur du châssis', (hex) => {
-      state.finish = 'sur-mesure';
-      state.finishHex = hex;
-      document.getElementById('finish-note').textContent = 'Couleur sur mesure ' + hex.toUpperCase() + NOTE_SUR_MESURE;
-      applyFinish();
-      montrerColoris(null);
-    });
-
     const mcolorBtns = buildSwatches('mcolor-swatches', state.mandalaColor, (key) => {
       state.mandalaColor = key;
       majNoteMotif();
       applyMandalaColor();
       if (apercu3DPret && motifVisible()) focusMotifFace();
     }, MANDALA_COLORS);
-    ajouterRoue('mcolor-swatches', mcolorBtns, '#d6aa4e', 'Couleur du motif', (hex) => {
-      state.mandalaColor = 'sur-mesure';
-      state.mandalaHex = hex;
-      majNoteMotif();
-      applyMandalaColor();
-      if (apercu3DPret && motifVisible()) focusMotifFace();
-    });
     function majNoteMotif() {
       const note = document.getElementById('mcolor-note');
-      const bout = estNuage() ? 'Nuage du bouton, petits nuages et lune.' : '';
-      const mesure = state.mandalaColor === 'sur-mesure' ? 'Couleur sur mesure ' + state.mandalaHex.toUpperCase() + NOTE_SUR_MESURE : '';
-      note.textContent = [bout, mesure].filter(Boolean).join(' ');
+      note.textContent = estNuage() ? 'Nuage du bouton, petits nuages et lune.' : '';
       note.hidden = !note.textContent;
     }
+
+    // ─── Offre : AdhanBox seule, ou avec une ou deux lanternes au prenom ───
+    const offreBtns = document.querySelectorAll('[data-offre]');
+    const lanternesGroupe = document.getElementById('lanternes-group');
+    const lanternes = (window.Lanternes && document.getElementById('lanternes-champs'))
+      ? window.Lanternes.monter(document.getElementById('lanternes-champs'), () => updateQuoteLink())
+      : null;
+    function choisirOffre(cle) {
+      if (!(cle in OFFRES) || (OFFRES[cle] && !lanternes)) cle = 'box';   // lanterne.js absent : la box seule
+      state.offre = cle;
+      const n = nbLanternes();
+      offreBtns.forEach((b) => {
+        b.classList.toggle('active', b.dataset.offre === cle);
+        b.setAttribute('aria-pressed', b.dataset.offre === cle ? 'true' : 'false');
+      });
+      if (lanternes) lanternes.regler(n);
+      if (lanternesGroupe) {
+        lanternesGroupe.hidden = !n;
+        const titre = document.getElementById('lanternes-titre');
+        if (titre) titre.textContent = n > 1 ? 'Vos 2 lanternes de Ramadan' : 'Votre lanterne de Ramadan';
+        const note = document.getElementById('lanternes-note');
+        if (note) note.textContent = (n > 1 ? 'Noires, fabriquées à la commande : avec elles' : 'Noire, fabriquée à la commande : avec elle') +
+          ', votre colis part sous 5 à 7 jours ouvrés. ' +
+          (n > 1 ? 'Personnalisées à vos prénoms, elles ne sont ni reprises ni échangées' : 'Personnalisée à votre prénom, elle n’est ni reprise ni échangée') +
+          ', sauf défaut.';
+      }
+      updateQuoteLink();
+    }
+    offreBtns.forEach((b) => b.addEventListener('click', () => choisirOffre(b.dataset.offre)));
 
     // ─── Modele ───
     const modeleBtns = document.querySelectorAll('[data-modele]');
@@ -939,20 +920,20 @@
     // Meme calcul que commande_backend/api/checkout.js, qui fait foi.
     function prixConfig() {
       const options = [];
-      if (state.finish === 'sur-mesure') options.push('châssis sur mesure');
-      if (motifVisible() && state.mandalaColor === 'sur-mesure') options.push((estNuage() ? 'décor' : 'motif') + ' sur mesure');
       // Plaque : le prenom y est obligatoire, le supplement compte des le choix.
       const p = prenomValide() ? prenomPropre() : '';
       const nom = p ? ' «\u00a0' + p + '\u00a0»' : '';
       if (estPlaque()) options.push('plaque au prénom' + nom);
       else if (estNuage() && p) options.push('prénom' + nom);
       const base = MODELES[state.modele].prix;
-      return { base: base, options: options, total: base + SUPPLEMENT_EUR * options.length };
+      const nL = nbLanternes();
+      return { base: base, options: options, lanternes: nL,
+               total: base + SUPPLEMENT_EUR * options.length + LANTERNE_LOT_EUR * nL };
     }
     const euros = (n) => (Number.isInteger(n) ? String(n) : n.toFixed(2).replace('.', ',')) + '\u00a0€';
     // Le lien Stripe de secours est a 99 € : il ne sert que pour la
-    // configuration de base (Classique, teintes de la palette, sans prenom).
-    const secoursPossible = () => state.modele === 'classique' && !prixConfig().options.length;
+    // configuration de base (AdhanBox seule, Classique, sans plaque au prenom).
+    const secoursPossible = () => state.offre === 'box' && state.modele === 'classique' && !prixConfig().options.length;
 
     function updateQuoteLink() {
       const finish = teinteChassis().label;
@@ -974,9 +955,11 @@
       // Recapitulatif des supplements au-dessus du bouton
       const recap = document.getElementById('recap');
       if (recap) {
-        recap.hidden = !prix.options.length;
-        recap.textContent = MODELES[state.modele].nom + ' ' + euros(prix.base) +
-          prix.options.map((o) => ' + ' + o + ' ' + euros(SUPPLEMENT_EUR)).join('');
+        recap.hidden = !prix.options.length && !prix.lanternes;
+        recap.textContent = 'AdhanBox ' + euros(prix.base) +
+          prix.options.map((o) => ' + ' + o + ' ' + euros(SUPPLEMENT_EUR)).join('') +
+          (prix.lanternes ? ' + ' + (prix.lanternes > 1 ? prix.lanternes + ' lanternes' : 'lanterne') + ' au prénom ' +
+            euros(LANTERNE_LOT_EUR * prix.lanternes) : '');
       }
       // Barre d'achat (mobile)
       const bp = document.getElementById('barre-prix'), bd = document.getElementById('barre-detail');
@@ -985,6 +968,8 @@
         (deliv.mode === 'domicile' ? 'livraison 5 €' : 'point relais offert');
     }
     updateQuoteLink();
+    // Offre demandee par le lien (accueil, page lanterne) : ?offre=box-lanterne
+    try { choisirOffre(new URLSearchParams(location.search).get('offre') || 'box'); } catch (e) { choisirOffre('box'); }
 
     montrer3D();
 
@@ -1018,6 +1003,11 @@
         champPrenom.focus();
         return;
       }
+      const nL = nbLanternes();
+      if (nL) {                         // un prenom par lanterne, sinon rien ne part
+        const v = lanternes.verifier(true);
+        if (!v.ok) { e.preventDefault(); v.champ.focus(); return; }
+      }
       if (!CHECKOUT_BACKEND || (cta.dataset.busy && secoursPossible())) return; // secours : lien direct
       e.preventDefault();
       if (cta.dataset.busy) return;
@@ -1028,12 +1018,14 @@
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
+          // offre et lanternes ne partent qu'avec une lanterne : pour une
+          // AdhanBox seule, la demande est exactement celle d'avant.
+          offre: nL ? state.offre : undefined,
+          lanternes: nL ? lanternes.lire() : undefined,
           modele: state.modele,
           finish: state.finish,
-          finishHex: state.finish === 'sur-mesure' ? state.finishHex : undefined,
           mandala: state.mandala,
           mandalaColor: state.mandalaColor,
-          mandalaHex: state.mandalaColor === 'sur-mesure' ? state.mandalaHex : undefined,
           prenom: prenomPossible() ? (prenomPropre() || undefined) : undefined,
           livraison: deliv.enabled === false ? 'domicile' : deliv.mode,
           relais: null   // choisi apres le paiement (merci.html)
@@ -1041,6 +1033,10 @@
       })
         .then(function (r) { return r.json(); })
         .then(function (d) {
+          // Le serveur renvoie l'offre qu'il a comprise. Un serveur qui ne
+          // connaitrait pas les lanternes ferait payer une AdhanBox seule :
+          // dans ce cas on n'ouvre PAS le paiement.
+          if (d && d.url && nL && d.offre !== state.offre) throw new Error('offre non reconnue');
           if (d && d.url) { window.location.href = d.url; }
           else { throw new Error((d && d.error) || 'réponse invalide'); }
         })

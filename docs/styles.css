@@ -968,20 +968,43 @@
       .modele-nom { font-size: 0.74rem; }
     }
 
-    /* Couleur sur mesure : une pastille « roue chromatique » ouvre le
-       selecteur natif ; une fois choisie, la teinte s'affiche au centre. */
-    .swatch-roue {
-      position: relative; overflow: hidden;
-      background: conic-gradient(#E53935, #FDD835, #43A047, #00ACC1, #1E88E5, #8E24AA, #E53935);
+    /* Offres (20/12/2026) : l'AdhanBox seule, ou avec une ou deux lanternes */
+    .offres { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.6rem; }
+    .offre-btn {
+      display: flex; flex-direction: column; align-items: flex-start; gap: 0.1rem; text-align: left;
+      background: var(--ivory); border: 1px solid var(--line); border-radius: 14px;
+      padding: 0.7rem 0.8rem; cursor: pointer; font-family: var(--font-body); color: var(--ink);
+      transition: border-color 0.2s ease, box-shadow 0.2s ease, background 0.2s ease;
     }
-    .swatch-roue::after {
-      content: ""; position: absolute; inset: 9px; border-radius: 50%;
-      background: var(--teinte, #FFF); box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.12);
+    .offre-btn:hover { border-color: var(--emerald); }
+    .offre-btn.active { border-color: var(--emerald); background: var(--emerald-soft); box-shadow: 0 0 0 3px rgba(12, 91, 69, 0.18); }
+    .offre-nom { font-size: 0.86rem; font-weight: 700; line-height: 1.25; }
+    .offre-prix { font-family: var(--font-display); font-size: 1.3rem; font-weight: 700; color: var(--emerald); line-height: 1.2; }
+    .offre-detail { font-size: 0.74rem; color: var(--muted); line-height: 1.3; }
+    @media (max-width: 420px) {
+      .offres { gap: 0.4rem; }
+      .offre-btn { padding: 0.6rem 0.55rem; }
+      .offre-nom { font-size: 0.78rem; }
+      .offre-prix { font-size: 1.12rem; }
     }
-    .swatch-roue input {
-      position: absolute; inset: 0; width: 100%; height: 100%;
-      opacity: 0; cursor: pointer; border: 0; padding: 0;
-    }
+
+    /* Lanternes au prenom : la vignette, puis un prenom (latin, arabe) par lanterne.
+       Les champs sont poses par lanterne.js, ici comme sur lanterne.html. */
+    .lanterne-intro { display: flex; gap: 0.9rem; align-items: center; margin-bottom: 0.9rem; }
+    .lanterne-vignette { flex: 0 0 72px; border-radius: 12px; overflow: hidden; border: 1px solid var(--line); line-height: 0; }
+    .lanterne-vignette img { display: block; width: 100%; height: auto; aspect-ratio: 4 / 5; object-fit: cover; }
+    .lanterne-intro .control-note { margin: 0; }
+    .lanterne-fiche + .lanterne-fiche { margin-top: 1rem; padding-top: 1rem; border-top: 1px dashed var(--line); }
+    .lanterne-rang { display: none; margin: 0 0 0.45rem; font-size: 0.8rem; font-weight: 700; color: var(--gold-deep); }
+    .plusieurs .lanterne-rang { display: block; }
+    .lanterne-champs { display: grid; grid-template-columns: 1fr 1fr; gap: 0.7rem; }
+    .lanterne-champs label { display: flex; flex-direction: column; gap: 0.3rem; min-width: 0; font-size: 0.8rem; font-weight: 600; color: var(--muted); }
+    .lanterne-champs label i { font-style: normal; font-weight: 400; color: var(--faint); }
+    .lanterne-champs .prenom-champ { max-width: none; }
+    .lanterne-champs input[lang="ar"] { font-family: var(--font-arabic); font-size: 1.15rem; padding-block: 0.4rem; }
+    .lanterne-champs input[lang="ar"]::placeholder { opacity: 0.55; }
+    @media (max-width: 420px) { .lanterne-champs { grid-template-columns: 1fr; } }
+
     .option-prix {
       display: inline-block; margin-left: 0.35rem; padding: 0.05rem 0.45rem; border-radius: 999px;
       background: var(--gold-soft); color: var(--gold-deep); letter-spacing: 0; text-transform: none; font-size: 0.75rem;
@@ -1009,6 +1032,71 @@
       .configurator-panel { grid-template-columns: 1fr; }
       .config-viewport { min-height: 320px; }
     }
+
+    /* ═══ PAGE LANTERNE (lanterne.html) ═══ */
+    .lanterne-page { display: grid; grid-template-columns: 1.05fr 0.95fr; gap: 2.4rem; align-items: start; }
+    .lanterne-page > * { min-width: 0; }   /* sans quoi la rangee de vignettes elargit la page en mobile */
+    .lanterne-galerie { position: sticky; top: 6.5rem; }
+    .lanterne-grande {
+      position: relative; border-radius: 26px; overflow: hidden; background: #1b1512;
+      border: 1px solid var(--line); box-shadow: var(--shadow-md);
+    }
+    .lanterne-grande img { display: block; width: 100%; height: auto; aspect-ratio: 4 / 5; object-fit: cover; }
+    .lanterne-vues { display: flex; gap: 0.5rem; margin-top: 0.7rem; overflow-x: auto; scrollbar-width: none; padding: 3px; }
+    .lanterne-vues::-webkit-scrollbar { display: none; }
+    .lanterne-vues button {
+      flex: 0 0 62px; padding: 0; border: 2px solid transparent; border-radius: 12px; overflow: hidden;
+      background: none; cursor: pointer; line-height: 0; opacity: 0.75; transition: opacity 0.2s ease, border-color 0.2s ease;
+    }
+    .lanterne-vues button:hover { opacity: 1; }
+    .lanterne-vues button[aria-pressed="true"] { border-color: var(--emerald); opacity: 1; }
+    .lanterne-vues img { display: block; width: 100%; height: auto; aspect-ratio: 4 / 5; object-fit: cover; }
+    .lanterne-achat { display: flex; flex-direction: column; gap: 1.5rem; }
+    .lanterne-achat .eyebrow { margin-bottom: 0; }
+    .lanterne-achat .eyebrow::before { display: none; }
+    .lanterne-achat h1 { font-size: clamp(2rem, 4.4vw, 2.9rem); line-height: 1.1; text-wrap: balance; }
+    .lanterne-achat h1 em { font-style: italic; color: var(--emerald); }
+    .lanterne-achat .sub { color: var(--muted); font-size: 1.05rem; }
+    .lanterne-tete { display: flex; flex-direction: column; gap: 0.8rem; }
+    .lanterne-prix { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0.3rem 0.7rem; }
+    .lanterne-prix .now { font-family: var(--font-display); font-weight: 700; font-size: 2rem; color: var(--emerald); line-height: 1; }
+    .lanterne-prix .free { color: var(--muted); font-size: 0.9rem; }
+    .lanterne-carte {
+      display: flex; flex-direction: column; gap: 1.5rem;
+      background: var(--paper); border: 1px solid var(--line); border-radius: 22px; box-shadow: var(--shadow-sm); padding: 1.5rem;
+    }
+    .lanterne-lot {
+      display: flex; gap: 0.9rem; align-items: center; text-decoration: none; color: var(--ink);
+      background: var(--gold-soft); border: 1px solid #EAD9B5; border-radius: 16px; padding: 0.9rem 1rem;
+      transition: border-color 0.2s ease, transform 0.2s ease;
+    }
+    .lanterne-lot:hover { border-color: var(--gold); transform: translateY(-1px); }
+    .lanterne-lot img { flex: 0 0 56px; width: 56px; height: 56px; border-radius: 12px; object-fit: cover; }
+    .lanterne-lot b { display: block; font-size: 0.95rem; }
+    .lanterne-lot span { font-size: 0.85rem; color: var(--muted); }
+    .lanterne-section { padding: 4.5rem 0; }
+    .lanterne-section.alt { background: var(--paper); border-block: 1px solid var(--line); }
+    .lanterne-atouts { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1.1rem; }
+    .lanterne-atout { background: var(--ivory); border: 1px solid var(--line); border-radius: var(--radius); padding: 1.4rem 1.3rem; }
+    .lanterne-atout h3 { font-size: 1.02rem; margin-bottom: 0.35rem; }
+    .lanterne-atout p { font-size: 0.9rem; color: var(--muted); }
+    .lanterne-savoir { max-width: 760px; margin: 0 auto; }
+    .lanterne-savoir ul { list-style: none; display: grid; gap: 0.75rem; }
+    .lanterne-savoir li { position: relative; padding-left: 1.6rem; color: var(--ink); font-size: 0.96rem; }
+    .lanterne-savoir li::before { content: "✦"; position: absolute; left: 0; top: 0.05rem; color: var(--gold); font-size: 0.8rem; }
+    .lanterne-savoir li b { color: var(--emerald-dark); }
+    @media (max-width: 980px) {
+      .lanterne-page { grid-template-columns: 1fr; gap: 1.6rem; }
+      .lanterne-galerie { position: static; max-width: 520px; margin: 0 auto; width: 100%; }
+      .lanterne-atouts { grid-template-columns: repeat(2, 1fr); }
+    }
+    @media (max-width: 760px) {
+      /* Mobile : la photo, le titre, le prix puis le bouton tiennent sur le premier ecran */
+      .lanterne-grande img { aspect-ratio: 1 / 1; object-position: 50% 58%; }
+      .lanterne-section { padding: 3.2rem 0; }
+      .lanterne-carte { padding: 1.15rem; }
+    }
+    @media (max-width: 480px) { .lanterne-atouts { grid-template-columns: 1fr; } }
 
     /* ═══ COLORIS EN PHOTO (page Personnaliser) ═══
        Une bande de photos réelles, une par couleur de châssis. Le défilement
